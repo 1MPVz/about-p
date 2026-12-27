@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { SITE_CONFIG } from "@/data/content";
+import logoDark from "@/assets/logo-dark.png";
+import logoLight from "@/assets/logo-light.png";
 import "./globals.css";
 
 const inter = Inter({
@@ -18,6 +20,21 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: SITE_CONFIG.metaTitle,
   description: SITE_CONFIG.metaDescription,
+  icons: {
+    icon: [
+      {
+        url: logoLight.src,
+        media: "(prefers-color-scheme: light)",
+        type: "image/png",
+      },
+      {
+        url: logoDark.src,
+        media: "(prefers-color-scheme: dark)",
+        type: "image/png",
+      },
+    ],
+    apple: logoDark.src,
+  },
 };
 
 const themeInitScript = `

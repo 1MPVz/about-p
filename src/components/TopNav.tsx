@@ -2,6 +2,8 @@
 
 import { motion } from "framer-motion";
 import { NAV_ITEMS, SITE_CONFIG, type TabId } from "@/data/content";
+import logoDark from "@/assets/logo-dark.png";
+import logoLight from "@/assets/logo-light.png";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface TopNavProps {
@@ -34,14 +36,36 @@ export function TopNav({
           <button
             type="button"
             onClick={onReturnHome}
-            className={
-              isFocusMode
-                ? "text-sm font-medium tracking-tight text-neutral-400 transition-colors hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:rounded"
-                : "text-sm font-medium tracking-tight text-neutral-500 transition-colors hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:rounded dark:text-neutral-400 dark:hover:text-neutral-100"
-            }
+            aria-label={`${SITE_CONFIG.brand} — Return to welcome screen`}
             title="Return to welcome screen"
+            className="inline-flex items-center justify-center rounded-md p-1 opacity-85 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
           >
-            {SITE_CONFIG.brand}
+            {isFocusMode ? (
+              <img
+                src={logoDark.src}
+                alt={SITE_CONFIG.brand}
+                width={28}
+                height={28}
+                className="h-7 w-7 object-contain"
+              />
+            ) : (
+              <>
+                <img
+                  src={logoLight.src}
+                  alt={SITE_CONFIG.brand}
+                  width={28}
+                  height={28}
+                  className="block h-7 w-7 object-contain dark:hidden"
+                />
+                <img
+                  src={logoDark.src}
+                  alt={SITE_CONFIG.brand}
+                  width={28}
+                  height={28}
+                  className="hidden h-7 w-7 object-contain dark:block"
+                />
+              </>
+            )}
           </button>
         </div>
 
