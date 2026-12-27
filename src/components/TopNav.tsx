@@ -10,6 +10,7 @@ interface TopNavProps {
   onReturnHome: () => void;
   isFocusPlaying?: boolean;
   isFocusMode?: boolean;
+  timerBadge?: string;
 }
 
 export function TopNav({
@@ -18,6 +19,7 @@ export function TopNav({
   onReturnHome,
   isFocusPlaying = false,
   isFocusMode = false,
+  timerBadge,
 }: TopNavProps) {
   return (
     <header
@@ -66,6 +68,11 @@ export function TopNav({
                 className={`relative inline-flex items-center gap-1.5 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:rounded ${buttonClass}`}
               >
                 <span>{item.label}</span>
+                {item.id === "focus" && timerBadge && (
+                  <span className="rounded bg-teal-500/15 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-teal-600 dark:text-teal-300">
+                    {timerBadge}
+                  </span>
+                )}
                 {showPlayingDot && (
                   <span
                     aria-label="Music playing"

@@ -2,11 +2,15 @@
 
 import { useState } from "react";
 import { useFocusPlayer } from "./FocusPlayerContext";
+import { formatTimerDisplay, useFocusTimer } from "./FocusTimerContext";
 import { PixelFocusScene } from "./PixelFocusScene";
 import { FocusMusicModal } from "./FocusMusicModal";
+import { FocusTimerModal } from "./FocusTimerModal";
 
 export function FocusSection() {
   const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [isTimerModalOpen, setIsTimerModalOpen] = useState(false);
+
   const {
     currentTrack,
     displayTitle,
@@ -25,6 +29,17 @@ export function FocusSection() {
     toggleMute,
   } = useFocusPlayer();
 
+  const {
+    durationSeconds,
+    remainingSeconds,
+    isRunning,
+    isFinished,
+    isRinging,
+    startOrPause,
+    reset,
+    setDuration,
+  } = useFocusTimer();
+
   return (
     <>
       <PixelFocusScene
@@ -32,6 +47,13 @@ export function FocusSection() {
         isPlaying={isPlaying}
         isBuffering={isBuffering}
         onMonitorClick={() => setIsPickerOpen(true)}
+        timerDisplay={formatTimerDisplay(remainingSeconds)}
+        isTimerRunning={isRunning}
+        isTimerFinished={isFinished}
+        isTimerRinging={isRinging}
+        onTimerToggle={startOrPause}
+        onTimerReset={reset}
+        onTimerSetClick={() => setIsTimerModalOpen(true)}
       />
 
       <FocusMusicModal
@@ -52,6 +74,13 @@ export function FocusSection() {
         onSubmitCustomUrl={playCustomInput}
         onSelectLocalFile={playLocalFile}
         onRemoveCustomTrack={removeCustomTrack}
+      />
+
+      <FocusTimerModal
+        isOpen={isTimerModalOpen}
+        onClose={() => setIsTimerModalOpen(false)}
+        currentDurationSeconds={durationSeconds}
+        onSaveDuration={setDuration}
       />
     </>
   );

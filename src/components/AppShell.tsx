@@ -10,11 +10,23 @@ import { ProjectsSection } from "./ProjectsSection";
 import { NotesSection } from "./NotesSection";
 import { FocusSection } from "./FocusSection";
 import { FocusPlayerProvider, useFocusPlayer } from "./FocusPlayerContext";
+import {
+  FocusTimerProvider,
+  formatTimerDisplay,
+  useFocusTimer,
+} from "./FocusTimerContext";
 
 function AppShellInner() {
   const [view, setView] = useState<"landing" | "main">("landing");
   const [activeTab, setActiveTab] = useState<TabId>(NAV_ITEMS[0].id);
   const { isPlaying } = useFocusPlayer();
+  const {
+    remainingSeconds,
+    isRunning: isTimerRunning,
+    isFinished: isTimerFinished,
+    dismissNotification,
+    restart,
+  } = useFocusTimer();
 
   const activeNavItem =
     NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
@@ -47,6 +59,11 @@ function AppShellInner() {
               onReturnHome={() => setView("landing")}
               isFocusPlaying={isPlaying}
               isFocusMode={isFocusMode}
+              timerBadge={
+                isTimerRunning && !isFocusMode
+                  ? formatTimerDisplay(remainingSeconds)
+                  : undefined
+              }
             />
 
             {isFocusMode ? (
@@ -86,6 +103,71 @@ function AppShellInner() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* In-app 0:00 Focus Timer Notification Banner (works across all tabs) */}
+      <AnimatePresence>
+        {isTimerFinished && (
+          <motion.div
+            key="timer-finished-toast"
+            role="alert"
+            aria-live="assertive"
+            initial={{ opacity: 0, y: -16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -12, scale: 0.96 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed right-4 top-20 z-50 w-[calc(100vw-2rem)] max-w-xs rounded-2xl border border-amber-400/60 bg-[#0d1016]/95 p-4 text-neutral-100 shadow-2xl backdrop-blur-md"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-amber-300">
+                  0:00 · Time&apos;s up
+                </p>
+                <p className="text-sm text-neutral-200">
+                  Focus timer finished. Take a quick break or start another
+                  session.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={dismissNotification}
+                aria-label="Dismiss timer notification"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-white"
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={restart}
+                className="flex-1 rounded-lg bg-teal-400 px-3 py-1.5 font-mono text-[11px] font-medium text-[#090d12] transition-colors hover:bg-teal-300"
+              >
+                Restart
+              </button>
+              <button
+                type="button"
+                onClick={dismissNotification}
+                className="flex-1 rounded-lg border border-neutral-700 px-3 py-1.5 font-mono text-[11px] font-medium text-neutral-200 transition-colors hover:bg-neutral-800"
+              >
+                Dismiss
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -93,7 +175,9 @@ function AppShellInner() {
 export function AppShell() {
   return (
     <FocusPlayerProvider>
-      <AppShellInner />
+      <FocusTimerProvider>
+        <AppShellInner />
+      </FocusTimerProvider>
     </FocusPlayerProvider>
   );
 }

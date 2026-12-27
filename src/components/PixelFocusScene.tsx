@@ -7,6 +7,13 @@ interface PixelFocusSceneProps {
   isPlaying: boolean;
   isBuffering: boolean;
   onMonitorClick: () => void;
+  timerDisplay: string;
+  isTimerRunning: boolean;
+  isTimerFinished: boolean;
+  isTimerRinging: boolean;
+  onTimerToggle: () => void;
+  onTimerReset: () => void;
+  onTimerSetClick: () => void;
 }
 
 const LOGICAL_WIDTH = 240;
@@ -17,6 +24,12 @@ const SCREEN_X = 133;
 const SCREEN_Y = 45;
 const SCREEN_W = 80;
 const SCREEN_H = 46;
+
+// Rectangular desk timer inner face bounds on the 240x150 pixel grid
+const TIMER_X = 81;
+const TIMER_Y = 112;
+const TIMER_W = 42;
+const TIMER_H = 20;
 
 interface RainDrop {
   x: number;
@@ -225,10 +238,18 @@ export function PixelFocusScene({
   isPlaying,
   isBuffering,
   onMonitorClick,
+  timerDisplay,
+  isTimerRunning,
+  isTimerFinished,
+  isTimerRinging,
+  onTimerToggle,
+  onTimerReset,
+  onTimerSetClick,
 }: PixelFocusSceneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const playingRef = useRef(isPlaying);
+  const timerFinishedRef = useRef(isTimerFinished);
   const [stageBox, setStageBox] = useState<{
     width: number;
     height: number;
@@ -239,6 +260,10 @@ export function PixelFocusScene({
   useEffect(() => {
     playingRef.current = isPlaying;
   }, [isPlaying]);
+
+  useEffect(() => {
+    timerFinishedRef.current = isTimerFinished;
+  }, [isTimerFinished]);
 
   // Compute true full-viewport "cover" geometry so canvas + clickable monitor stay 100% aligned
   useEffect(() => {
@@ -254,8 +279,8 @@ export function PixelFocusScene({
       const width = Math.ceil(LOGICAL_WIDTH * scale);
       const height = Math.ceil(LOGICAL_HEIGHT * scale);
 
-      // On narrow/portrait viewports, pan toward the monitor & chair on the right side
-      const horizontalBias = cw / ch < 1.2 ? 0.72 : 0.5;
+      // On narrow/portrait viewports, pan so both desk timer and monitor stay visible
+      const horizontalBias = cw / ch < 1.2 ? 0.62 : 0.5;
       const left = Math.round((cw - width) * horizontalBias);
       // Slight downward bias so monitor & chair remain comfortably clear of the top nav
       const top = Math.round((ch - height) * 0.55);
@@ -472,18 +497,37 @@ export function PixelFocusScene({
       ctx.fillStyle = `rgba(45, 212, 191, ${glowAlpha.toFixed(3)})`;
       ctx.fillRect(120, 107, 104, 13);
 
-      // Steaming pixel coffee mug
+      // Steaming pixel coffee mug on back-left corner of desk
       ctx.fillStyle = "#cbd5e1";
-      ctx.fillRect(102, 97, 9, 9);
+      ctx.fillRect(83, 97, 9, 9);
       ctx.fillStyle = "#64748b";
-      ctx.fillRect(109, 97, 2, 9);
-      ctx.fillRect(111, 99, 2, 5);
+      ctx.fillRect(90, 97, 2, 9);
+      ctx.fillRect(92, 99, 2, 5);
       ctx.fillStyle = "#1e293b";
-      ctx.fillRect(103, 98, 6, 1);
+      ctx.fillRect(84, 98, 6, 1);
       const steamOffset = Math.floor(frame / 6) % 4;
       ctx.fillStyle = "rgba(203, 213, 225, 0.35)";
-      ctx.fillRect(104 + (steamOffset % 2), 94 - steamOffset, 1, 2);
-      ctx.fillRect(108 - (steamOffset % 2), 92 - ((steamOffset + 2) % 4), 1, 2);
+      ctx.fillRect(85 + (steamOffset % 2), 94 - steamOffset, 1, 2);
+      ctx.fillRect(89 - (steamOffset % 2), 92 - ((steamOffset + 2) % 4), 1, 2);
+
+      // Rectangular 8-bit digital desk timer block on left side of desk
+      const timerAlertBlink =
+        timerFinishedRef.current && Math.floor(frame / 4) % 2 === 0;
+      ctx.fillStyle = "#06080c";
+      ctx.fillRect(79, 110, 46, 24); // outer shadow shell
+      ctx.fillRect(82, 134, 5, 1); // left rubber foot
+      ctx.fillRect(117, 134, 5, 1); // right rubber foot
+      ctx.fillStyle = "#171d28";
+      ctx.fillRect(80, 111, 44, 22); // dark slate rectangular casing
+      ctx.fillStyle = "#293345";
+      ctx.fillRect(80, 111, 44, 1); // top bevel highlight
+      ctx.fillStyle = timerAlertBlink ? "#3b2308" : "#071a1e";
+      ctx.fillRect(TIMER_X, TIMER_Y, TIMER_W, TIMER_H); // recessed LCD face
+      // Subtle LCD glow onto desk surface right under timer block
+      ctx.fillStyle = timerAlertBlink
+        ? "rgba(251, 191, 36, 0.22)"
+        : "rgba(45, 212, 191, 0.10)";
+      ctx.fillRect(80, 135, 44, 3);
 
       // Sleek pixel keyboard on desk in front of monitor (matching user's pic)
       ctx.fillStyle = "#0c1016";
@@ -737,6 +781,81 @@ export function PixelFocusScene({
             </span>
           </div>
         </button>
+
+        {/* Rectangular Desk Timer Block Overlay aligned precisely to desk clock */}
+        <div
+          role="region"
+          aria-label="Focus desk timer"
+          style={{
+            left: `${(TIMER_X / LOGICAL_WIDTH) * 100}%`,
+            top: `${(TIMER_Y / LOGICAL_HEIGHT) * 100}%`,
+            width: `${(TIMER_W / LOGICAL_WIDTH) * 100}%`,
+            height: `${(TIMER_H / LOGICAL_HEIGHT) * 100}%`,
+          }}
+          className={`absolute flex flex-col justify-between overflow-hidden rounded-[2px] border px-1.5 py-1 transition-colors sm:px-2 sm:py-1.5 ${
+            isTimerFinished
+              ? "border-amber-400/80 bg-amber-950/55 shadow-[0_0_20px_rgba(251,191,36,0.3)]"
+              : isTimerRunning
+                ? "border-teal-400/50 bg-[#061c20]/85 shadow-[0_0_16px_rgba(45,212,191,0.18)]"
+                : "border-teal-300/20 bg-[#071519]/85"
+          }`}
+        >
+          {/* Digital Countdown Display (59:59 -> 0:00) */}
+          <div className="flex flex-1 items-center justify-center">
+            <span
+              data-testid="desk-timer-display"
+              className={`font-mono text-base font-semibold leading-none tracking-wider tabular-nums sm:text-xl md:text-2xl ${
+                isTimerFinished
+                  ? "animate-pulse text-amber-200 drop-shadow-[0_0_8px_rgba(251,191,36,0.6)]"
+                  : isTimerRunning
+                    ? "text-teal-100 drop-shadow-[0_0_8px_rgba(45,212,191,0.45)]"
+                    : "text-neutral-200"
+              }`}
+            >
+              {timerDisplay}
+            </span>
+          </div>
+
+          {/* Compact Start/Pause, Reset, Set Time Controls directly on the timer block */}
+          <div className="grid grid-cols-3 gap-1">
+            <button
+              type="button"
+              onClick={onTimerToggle}
+              aria-label={
+                isTimerRinging
+                  ? "Stop alarm and restart timer"
+                  : isTimerRunning
+                    ? "Pause timer"
+                    : "Start timer"
+              }
+              className={`rounded-[2px] border px-1 py-0.5 font-mono text-[8px] font-medium uppercase tracking-tight transition-colors sm:text-[9px] ${
+                isTimerRunning
+                  ? "border-amber-400/50 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25"
+                  : "border-teal-400/50 bg-teal-400/15 text-teal-100 hover:bg-teal-400/30"
+              }`}
+            >
+              {isTimerRunning ? "Pause" : "Start"}
+            </button>
+
+            <button
+              type="button"
+              onClick={onTimerReset}
+              aria-label="Reset timer"
+              className="rounded-[2px] border border-neutral-600/70 bg-neutral-900/70 px-1 py-0.5 font-mono text-[8px] font-medium uppercase tracking-tight text-neutral-300 transition-colors hover:border-neutral-400 hover:text-white sm:text-[9px]"
+            >
+              Reset
+            </button>
+
+            <button
+              type="button"
+              onClick={onTimerSetClick}
+              aria-label="Set timer duration"
+              className="rounded-[2px] border border-neutral-600/70 bg-neutral-900/70 px-1 py-0.5 font-mono text-[8px] font-medium uppercase tracking-tight text-neutral-300 transition-colors hover:border-teal-400/70 hover:text-teal-100 sm:text-[9px]"
+            >
+              Set
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
