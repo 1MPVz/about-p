@@ -38,14 +38,6 @@ interface YTNamespace {
       };
     }
   ) => YTPlayer;
-  PlayerState?: {
-    UNSTARTED: number;
-    ENDED: number;
-    PLAYING: number;
-    PAUSED: number;
-    BUFFERING: number;
-    CUED: number;
-  };
 }
 
 declare global {
@@ -55,8 +47,8 @@ declare global {
   }
 }
 
-const STORAGE_TRACK_KEY = "about-p-focus-track";
-const STORAGE_CUSTOM_KEY = "about-p-focus-custom-tracks";
+const STORAGE_TRACK_KEY = "about-p-focus-track-v3";
+const STORAGE_CUSTOM_KEY = "about-p-focus-custom-tracks-v2";
 const STORAGE_VOLUME_KEY = "about-p-focus-volume";
 
 const DEFAULT_TRACK: FocusTrack =
@@ -112,9 +104,17 @@ export function extractYouTubeVideoId(rawInput: string): string | null {
   return null;
 }
 
-/**
- * Fetches free public metadata for a YouTube video via oEmbed (with CORS-friendly fallback).
- */
+function isDirectHttpUrl(rawInput: string): string | null {
+  const input = rawInput.trim();
+  if (!/^https?:\/\//i.test(input)) return null;
+  try {
+    const parsed = new URL(input);
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchYouTubeMetadata(
   videoId: string
 ): Promise<{ title: string; channel: string } | null> {
@@ -140,8 +140,31 @@ async function fetchYouTubeMetadata(
         };
       }
     } catch {
-      // Try next endpoint or fall back to YouTube IFrame API metadata.
+      // Fall back to next endpoint or YouTube player metadata.
     }
+  }
+
+  return null;
+}
+
+async function fetchLiveRadioTrackTitle(
+  track: FocusTrack
+): Promise<string | null> {
+  try {
+    if (track.plazaLive) {
+      const res = await fetch("https://api.plaza.one/status");
+      if (!res.ok) return null;
+      const data = (await res.json()) as {
+        song?: { artist?: string; title?: string };
+      };
+      if (data.song?.title) {
+        return data.song.artist
+          ? `${data.song.artist} — ${data.song.title}`
+          : data.song.title;
+      }
+    }
+  } catch {
+    // Keep station default title if metadata fetch fails.
   }
 
   return null;
@@ -149,15 +172,16 @@ async function fetchYouTubeMetadata(
 
 interface FocusPlayerContextValue {
   currentTrack: FocusTrack;
+  displayTitle: string;
   customTracks: FocusTrack[];
   isPlaying: boolean;
   isBuffering: boolean;
-  isReady: boolean;
   volume: number;
   isMuted: boolean;
   error: string | null;
   selectTrack: (track: FocusTrack, autoPlay?: boolean) => void;
-  playCustomUrl: (input: string) => Promise<{ ok: boolean; error?: string }>;
+  playCustomInput: (input: string) => Promise<{ ok: boolean; error?: string }>;
+  playLocalFile: (file: File) => void;
   removeCustomTrack: (id: string) => void;
   togglePlay: () => void;
   setVolume: (volume: number) => void;
@@ -168,22 +192,30 @@ const FocusPlayerContext = createContext<FocusPlayerContextValue | null>(null);
 
 export function FocusPlayerProvider({ children }: { children: ReactNode }) {
   const [currentTrack, setCurrentTrack] = useState<FocusTrack>(DEFAULT_TRACK);
+  const [liveSongTitle, setLiveSongTitle] = useState<string | null>(null);
   const [customTracks, setCustomTracks] = useState<FocusTrack[]>([]);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
-  const [isReady, setIsReady] = useState(false);
   const [volume, setVolumeState] = useState(60);
   const [isMuted, setIsMuted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const hostRef = useRef<HTMLDivElement | null>(null);
-  const playerRef = useRef<YTPlayer | null>(null);
-  const pendingActionRef = useRef<{
-    videoId: string;
-    autoPlay: boolean;
-  } | null>(null);
+  // Engine 1: Native HTML5 <audio> (100% ad-free radio streams, direct audio URLs, local files)
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
+  const playRequestIdRef = useRef(0);
+
+  // Engine 2: Lazy-loaded YouTube IFrame Player (only initialized if user explicitly picks a YouTube link)
+  const ytHostRef = useRef<HTMLDivElement | null>(null);
+  const ytPlayerRef = useRef<YTPlayer | null>(null);
+  const ytReadyRef = useRef(false);
+  const pendingYtRef = useRef<{ videoId: string; autoPlay: boolean } | null>(
+    null
+  );
+
   const currentTrackRef = useRef<FocusTrack>(DEFAULT_TRACK);
   const volumeRef = useRef(60);
+  const isMutedRef = useRef(false);
 
   useEffect(() => {
     currentTrackRef.current = currentTrack;
@@ -193,13 +225,35 @@ export function FocusPlayerProvider({ children }: { children: ReactNode }) {
     volumeRef.current = volume;
   }, [volume]);
 
+  useEffect(() => {
+    isMutedRef.current = isMuted;
+  }, [isMuted]);
+
+  const persistCurrentTrack = useCallback((track: FocusTrack) => {
+    if (track.source === "file") return; // Blob URLs do not survive page reloads
+    try {
+      localStorage.setItem(STORAGE_TRACK_KEY, JSON.stringify(track));
+    } catch {
+      // Ignore storage errors.
+    }
+  }, []);
+
+  const persistCustomTracks = useCallback((tracks: FocusTrack[]) => {
+    try {
+      const persistable = tracks.filter((t) => t.source !== "file");
+      localStorage.setItem(STORAGE_CUSTOM_KEY, JSON.stringify(persistable));
+    } catch {
+      // Ignore storage errors.
+    }
+  }, []);
+
   // Hydrate persisted track, custom tracks, and volume on mount.
   useEffect(() => {
     try {
       const savedTrackRaw = localStorage.getItem(STORAGE_TRACK_KEY);
       if (savedTrackRaw) {
         const parsed = JSON.parse(savedTrackRaw) as FocusTrack;
-        if (parsed?.videoId && parsed?.title) {
+        if (parsed?.source && parsed?.title) {
           setCurrentTrack(parsed);
           currentTrackRef.current = parsed;
         }
@@ -210,7 +264,7 @@ export function FocusPlayerProvider({ children }: { children: ReactNode }) {
         const parsedCustom = JSON.parse(savedCustomRaw) as FocusTrack[];
         if (Array.isArray(parsedCustom)) {
           setCustomTracks(
-            parsedCustom.filter((item) => item?.videoId && item?.title)
+            parsedCustom.filter((item) => item?.source && item?.title)
           );
         }
       }
@@ -224,38 +278,102 @@ export function FocusPlayerProvider({ children }: { children: ReactNode }) {
         }
       }
     } catch {
-      // Ignore storage errors in restricted browsing modes.
-    }
-  }, []);
-
-  const persistCurrentTrack = useCallback((track: FocusTrack) => {
-    try {
-      localStorage.setItem(STORAGE_TRACK_KEY, JSON.stringify(track));
-    } catch {
       // Ignore storage errors.
     }
   }, []);
 
-  const persistCustomTracks = useCallback((tracks: FocusTrack[]) => {
-    try {
-      localStorage.setItem(STORAGE_CUSTOM_KEY, JSON.stringify(tracks));
-    } catch {
-      // Ignore storage errors.
-    }
+  // Initialize native HTML5 Audio element once.
+  useEffect(() => {
+    const audio = new Audio();
+    audio.preload = "none";
+    audio.volume = volumeRef.current / 100;
+    audioRef.current = audio;
+
+    const onPlaying = () => {
+      if (currentTrackRef.current.source === "youtube") return;
+      setIsPlaying(true);
+      setIsBuffering(false);
+      setError(null);
+    };
+
+    const onPause = () => {
+      if (currentTrackRef.current.source === "youtube") return;
+      setIsPlaying(false);
+      setIsBuffering(false);
+    };
+
+    const onWaiting = () => {
+      if (currentTrackRef.current.source === "youtube") return;
+      setIsBuffering(true);
+    };
+
+    const onError = () => {
+      if (currentTrackRef.current.source === "youtube") return;
+      if (!audio.src) return;
+      setIsPlaying(false);
+      setIsBuffering(false);
+      setError(
+        "Could not load this audio stream. Try another station or audio file."
+      );
+    };
+
+    audio.addEventListener("playing", onPlaying);
+    audio.addEventListener("pause", onPause);
+    audio.addEventListener("waiting", onWaiting);
+    audio.addEventListener("error", onError);
+
+    return () => {
+      audio.removeEventListener("playing", onPlaying);
+      audio.removeEventListener("pause", onPause);
+      audio.removeEventListener("waiting", onWaiting);
+      audio.removeEventListener("error", onError);
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      audioRef.current = null;
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+      }
+    };
   }, []);
 
-  const syncTitleFromPlayer = useCallback(
+  // Poll live currently-playing song title for supported ad-free radio stations.
+  useEffect(() => {
+    setLiveSongTitle(null);
+    if (currentTrack.source !== "stream" || !currentTrack.plazaLive) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const refreshTitle = async () => {
+      const next = await fetchLiveRadioTrackTitle(currentTrack);
+      if (!cancelled && next) {
+        setLiveSongTitle(next);
+      }
+    };
+
+    refreshTitle();
+    const timer = window.setInterval(refreshTitle, 25000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [currentTrack]);
+
+  const syncTitleFromYouTubePlayer = useCallback(
     (player: YTPlayer) => {
       try {
         const data = player.getVideoData?.();
         if (!data?.title || !data?.video_id) return;
 
         setCurrentTrack((prev) => {
-          if (prev.videoId !== data.video_id) return prev;
-          const isFallbackTitle =
-            prev.title === `YouTube (${prev.videoId})` ||
-            prev.title === "Loading track...";
-          if (!isFallbackTitle) return prev;
+          if (prev.source !== "youtube" || prev.videoId !== data.video_id) {
+            return prev;
+          }
+          if (prev.title !== `YouTube (${prev.videoId})`) return prev;
 
           const updated: FocusTrack = {
             ...prev,
@@ -265,153 +383,188 @@ export function FocusPlayerProvider({ children }: { children: ReactNode }) {
           persistCurrentTrack(updated);
           return updated;
         });
-
-        setCustomTracks((prev) => {
-          let changed = false;
-          const next = prev.map((item) => {
-            if (
-              item.videoId === data.video_id &&
-              (item.title === `YouTube (${item.videoId})` ||
-                item.title === "Loading track...")
-            ) {
-              changed = true;
-              return {
-                ...item,
-                title: data.title || item.title,
-                channel: data.author || item.channel,
-              };
-            }
-            return item;
-          });
-          if (changed) {
-            persistCustomTracks(next);
-          }
-          return changed ? next : prev;
-        });
       } catch {
-        // Ignore if getVideoData is unavailable.
+        // Ignore if unavailable.
       }
     },
-    [persistCurrentTrack, persistCustomTracks]
+    [persistCurrentTrack]
   );
 
-  // Initialize YouTube IFrame Player API once.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    let isCancelled = false;
+  const ensureYouTubePlayer = useCallback(
+    (videoId: string, autoPlay: boolean) => {
+      if (typeof window === "undefined") return;
 
-    const createPlayer = () => {
-      if (isCancelled || !hostRef.current || !window.YT?.Player) return;
-      if (playerRef.current) return;
+      if (ytPlayerRef.current && ytReadyRef.current) {
+        ytPlayerRef.current.setVolume(isMutedRef.current ? 0 : volumeRef.current);
+        if (autoPlay) {
+          setIsBuffering(true);
+          ytPlayerRef.current.loadVideoById(videoId);
+        } else {
+          ytPlayerRef.current.cueVideoById(videoId);
+        }
+        return;
+      }
 
-      const mountNode = document.createElement("div");
-      hostRef.current.innerHTML = "";
-      hostRef.current.appendChild(mountNode);
+      pendingYtRef.current = { videoId, autoPlay };
+      if (autoPlay) setIsBuffering(true);
 
-      const initialVideoId = currentTrackRef.current.videoId;
+      const createPlayer = () => {
+        if (!ytHostRef.current || !window.YT?.Player || ytPlayerRef.current) {
+          return;
+        }
 
-      playerRef.current = new window.YT.Player(mountNode, {
-        height: "1",
-        width: "1",
-        videoId: initialVideoId,
-        playerVars: {
-          autoplay: 0,
-          controls: 0,
-          disablekb: 1,
-          fs: 0,
-          iv_load_policy: 3,
-          modestbranding: 1,
-          playsinline: 1,
-          rel: 0,
-          origin: window.location.origin,
-        },
-        events: {
-          onReady: (event) => {
-            if (isCancelled) return;
-            const player = event.target;
-            player.setVolume(volumeRef.current);
-            setIsReady(true);
+        const mountNode = document.createElement("div");
+        ytHostRef.current.innerHTML = "";
+        ytHostRef.current.appendChild(mountNode);
 
-            const pending = pendingActionRef.current;
-            if (pending) {
-              pendingActionRef.current = null;
-              if (pending.autoPlay) {
-                player.loadVideoById(pending.videoId);
-              } else {
-                player.cueVideoById(pending.videoId);
-              }
-            }
+        const initialId = pendingYtRef.current?.videoId ?? videoId;
+
+        ytPlayerRef.current = new window.YT.Player(mountNode, {
+          height: "1",
+          width: "1",
+          videoId: initialId,
+          playerVars: {
+            autoplay: 0,
+            controls: 0,
+            disablekb: 1,
+            fs: 0,
+            iv_load_policy: 3,
+            modestbranding: 1,
+            playsinline: 1,
+            rel: 0,
+            origin: window.location.origin,
           },
-          onStateChange: (event) => {
-            if (isCancelled) return;
-            const state = event.data;
-            // YouTube PlayerState codes: -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
-            if (state === 1) {
-              setIsPlaying(true);
-              setIsBuffering(false);
-              setError(null);
-              syncTitleFromPlayer(event.target);
-            } else if (state === 2 || state === 5 || state === -1) {
+          events: {
+            onReady: (event) => {
+              ytReadyRef.current = true;
+              const player = event.target;
+              player.setVolume(volumeRef.current);
+              if (isMutedRef.current) player.mute();
+
+              const pending = pendingYtRef.current;
+              pendingYtRef.current = null;
+              if (pending && currentTrackRef.current.source === "youtube") {
+                if (pending.autoPlay) {
+                  player.loadVideoById(pending.videoId);
+                } else {
+                  player.cueVideoById(pending.videoId);
+                }
+              }
+            },
+            onStateChange: (event) => {
+              if (currentTrackRef.current.source !== "youtube") return;
+              const state = event.data;
+              if (state === 1) {
+                setIsPlaying(true);
+                setIsBuffering(false);
+                setError(null);
+                syncTitleFromYouTubePlayer(event.target);
+              } else if (state === 2 || state === 5 || state === -1) {
+                setIsPlaying(false);
+                setIsBuffering(false);
+              } else if (state === 3) {
+                setIsBuffering(true);
+                syncTitleFromYouTubePlayer(event.target);
+              } else if (state === 0) {
+                event.target.playVideo();
+              }
+            },
+            onError: (event) => {
+              if (currentTrackRef.current.source !== "youtube") return;
               setIsPlaying(false);
               setIsBuffering(false);
-            } else if (state === 3) {
-              setIsBuffering(true);
-              syncTitleFromPlayer(event.target);
-            } else if (state === 0) {
-              // Automatically loop regular YouTube videos so study sessions stay continuous.
-              event.target.playVideo();
-            }
+              if (event.data === 101 || event.data === 150) {
+                setError(
+                  "This YouTube video disables embedding. Try an ad-free radio stream or another link."
+                );
+              } else {
+                setError("Could not play this YouTube video.");
+              }
+            },
           },
-          onError: (event) => {
-            if (isCancelled) return;
-            setIsPlaying(false);
-            setIsBuffering(false);
-            if (event.data === 101 || event.data === 150) {
-              setError(
-                "This YouTube video disables embedding. Try another track or stream."
-              );
-            } else if (event.data === 100) {
-              setError("Video not found or private.");
-            } else {
-              setError("Could not play this video. Please try another track.");
-            }
-          },
-        },
-      });
-    };
-
-    if (window.YT?.Player) {
-      createPlayer();
-    } else {
-      const existingCallback = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => {
-        existingCallback?.();
-        createPlayer();
+        });
       };
 
-      const existingScript = document.querySelector<HTMLScriptElement>(
-        'script[src="https://www.youtube.com/iframe_api"]'
-      );
-      if (!existingScript) {
-        const tag = document.createElement("script");
-        tag.src = "https://www.youtube.com/iframe_api";
-        tag.async = true;
-        document.head.appendChild(tag);
-      }
-    }
+      if (window.YT?.Player) {
+        createPlayer();
+      } else {
+        const prevCallback = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+          prevCallback?.();
+          createPlayer();
+        };
 
-    return () => {
-      isCancelled = true;
-      if (playerRef.current) {
-        try {
-          playerRef.current.destroy();
-        } catch {
-          // Ignore destroy errors on unmount.
+        const existingScript = document.querySelector<HTMLScriptElement>(
+          'script[src="https://www.youtube.com/iframe_api"]'
+        );
+        if (!existingScript) {
+          const tag = document.createElement("script");
+          tag.src = "https://www.youtube.com/iframe_api";
+          tag.async = true;
+          document.head.appendChild(tag);
         }
-        playerRef.current = null;
+      }
+    },
+    [syncTitleFromYouTubePlayer]
+  );
+
+  // Clean up YouTube player on provider unmount.
+  useEffect(() => {
+    return () => {
+      if (ytPlayerRef.current) {
+        try {
+          ytPlayerRef.current.destroy();
+        } catch {
+          // Ignore destroy errors.
+        }
+        ytPlayerRef.current = null;
+        ytReadyRef.current = false;
       }
     };
-  }, [syncTitleFromPlayer]);
+  }, []);
+
+  const stopAudioElement = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+  }, []);
+
+  const pauseYouTubePlayer = useCallback(() => {
+    try {
+      ytPlayerRef.current?.pauseVideo();
+    } catch {
+      // Ignore if not ready.
+    }
+  }, []);
+
+  const startHtmlAudio = useCallback(async (track: FocusTrack) => {
+    const audio = audioRef.current;
+    if (!audio || !track.streamUrl) return;
+
+    const requestId = ++playRequestIdRef.current;
+    setIsBuffering(true);
+    setError(null);
+
+    audio.loop = track.source === "file";
+    audio.muted = isMutedRef.current;
+    audio.volume = volumeRef.current / 100;
+
+    if (audio.src !== track.streamUrl) {
+      audio.src = track.streamUrl;
+    }
+
+    try {
+      await audio.play();
+    } catch (err) {
+      if (requestId !== playRequestIdRef.current) return;
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setIsPlaying(false);
+      setIsBuffering(false);
+      setError("Playback blocked or stream unavailable. Click Play to retry.");
+    }
+  }, []);
 
   const selectTrack = useCallback(
     (track: FocusTrack, autoPlay = true) => {
@@ -420,72 +573,128 @@ export function FocusPlayerProvider({ children }: { children: ReactNode }) {
       currentTrackRef.current = track;
       persistCurrentTrack(track);
 
-      const player = playerRef.current;
-      if (player && isReady) {
-        if (autoPlay) {
-          setIsBuffering(true);
-          player.loadVideoById(track.videoId);
-        } else {
-          player.cueVideoById(track.videoId);
-          setIsPlaying(false);
-        }
+      if (track.source === "youtube" && track.videoId) {
+        stopAudioElement();
+        ensureYouTubePlayer(track.videoId, autoPlay);
       } else {
-        pendingActionRef.current = { videoId: track.videoId, autoPlay };
+        pauseYouTubePlayer();
         if (autoPlay) {
-          setIsBuffering(true);
+          void startHtmlAudio(track);
+        } else {
+          stopAudioElement();
+          setIsPlaying(false);
+          setIsBuffering(false);
         }
       }
     },
-    [isReady, persistCurrentTrack]
+    [
+      ensureYouTubePlayer,
+      pauseYouTubePlayer,
+      persistCurrentTrack,
+      startHtmlAudio,
+      stopAudioElement,
+    ]
   );
 
-  const playCustomUrl = useCallback(
-    async (rawInput: string): Promise<{ ok: boolean; error?: string }> => {
-      const videoId = extractYouTubeVideoId(rawInput);
-      if (!videoId) {
-        return {
-          ok: false,
-          error: "Enter a valid YouTube link (watch, live, youtu.be) or 11-char ID.",
-        };
+  const playLocalFile = useCallback(
+    (file: File) => {
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
       }
+      const objectUrl = URL.createObjectURL(file);
+      objectUrlRef.current = objectUrl;
 
-      // Reuse preset if it already matches.
-      const existingPreset = FOCUS_CONTENT.presets.find(
-        (item) => item.videoId === videoId
-      );
-      if (existingPreset) {
-        selectTrack(existingPreset, true);
-        return { ok: true };
-      }
-
-      const existingCustom = customTracks.find(
-        (item) => item.videoId === videoId
-      );
-      if (existingCustom) {
-        selectTrack(existingCustom, true);
-        return { ok: true };
-      }
-
-      const meta = await fetchYouTubeMetadata(videoId);
-      const newTrack: FocusTrack = {
-        id: `custom-${videoId}`,
-        videoId,
-        title: meta?.title ?? `YouTube (${videoId})`,
-        channel: meta?.channel ?? "YouTube",
-        tag: "custom",
+      const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
+      const localTrack: FocusTrack = {
+        id: `local-${Date.now()}`,
+        source: "file",
+        streamUrl: objectUrl,
+        title: cleanTitle || file.name,
+        channel: "Local File (Loops)",
+        tag: "ad-free",
       };
 
-      setCustomTracks((prev) => {
-        const next = [newTrack, ...prev.filter((t) => t.videoId !== videoId)].slice(
-          0,
-          8
-        );
-        persistCustomTracks(next);
-        return next;
-      });
+      selectTrack(localTrack, true);
+    },
+    [selectTrack]
+  );
 
-      selectTrack(newTrack, true);
-      return { ok: true };
+  const playCustomInput = useCallback(
+    async (rawInput: string): Promise<{ ok: boolean; error?: string }> => {
+      const trimmed = rawInput.trim();
+      if (!trimmed) {
+        return { ok: false, error: "Paste a direct audio stream URL or YouTube link." };
+      }
+
+      // 1. Check if it's a YouTube URL or 11-char ID
+      const videoId = extractYouTubeVideoId(trimmed);
+      if (videoId) {
+        const existingCustom = customTracks.find(
+          (item) => item.source === "youtube" && item.videoId === videoId
+        );
+        if (existingCustom) {
+          selectTrack(existingCustom, true);
+          return { ok: true };
+        }
+
+        const meta = await fetchYouTubeMetadata(videoId);
+        const ytTrack: FocusTrack = {
+          id: `yt-${videoId}`,
+          source: "youtube",
+          videoId,
+          title: meta?.title ?? `YouTube (${videoId})`,
+          channel: meta?.channel ?? "YouTube",
+          tag: "youtube",
+        };
+
+        setCustomTracks((prev) => {
+          const next = [
+            ytTrack,
+            ...prev.filter((t) => t.id !== ytTrack.id),
+          ].slice(0, 8);
+          persistCustomTracks(next);
+          return next;
+        });
+
+        selectTrack(ytTrack, true);
+        return { ok: true };
+      }
+
+      // 2. Otherwise treat as an ad-free direct audio stream URL (MP3/AAC/OGG/Icecast)
+      const directUrl = isDirectHttpUrl(trimmed);
+      if (directUrl) {
+        const urlObj = new URL(directUrl);
+        const pathTail =
+          urlObj.pathname.split("/").filter(Boolean).pop() ?? urlObj.hostname;
+        const cleanName = decodeURIComponent(pathTail).replace(/\.[^/.]+$/, "");
+
+        const streamTrack: FocusTrack = {
+          id: `stream-${Date.now()}`,
+          source: "stream",
+          streamUrl: directUrl,
+          title: cleanName || urlObj.hostname,
+          channel: urlObj.hostname.replace(/^www\./, ""),
+          tag: "ad-free",
+        };
+
+        setCustomTracks((prev) => {
+          const next = [
+            streamTrack,
+            ...prev.filter((t) => t.streamUrl !== directUrl),
+          ].slice(0, 8);
+          persistCustomTracks(next);
+          return next;
+        });
+
+        selectTrack(streamTrack, true);
+        return { ok: true };
+      }
+
+      return {
+        ok: false,
+        error:
+          "Enter a direct audio URL (https://...mp3/stream) or a valid YouTube link.",
+      };
     },
     [customTracks, persistCustomTracks, selectTrack]
   );
@@ -503,71 +712,102 @@ export function FocusPlayerProvider({ children }: { children: ReactNode }) {
 
   const togglePlay = useCallback(() => {
     setError(null);
-    const player = playerRef.current;
-    if (!player || !isReady) {
-      pendingActionRef.current = {
-        videoId: currentTrackRef.current.videoId,
-        autoPlay: true,
-      };
-      setIsBuffering(true);
+    const track = currentTrackRef.current;
+
+    if (track.source === "youtube" && track.videoId) {
+      if (!ytPlayerRef.current || !ytReadyRef.current) {
+        ensureYouTubePlayer(track.videoId, true);
+        return;
+      }
+      if (isPlaying) {
+        ytPlayerRef.current.pauseVideo();
+      } else {
+        setIsBuffering(true);
+        ytPlayerRef.current.playVideo();
+      }
       return;
     }
 
+    const audio = audioRef.current;
+    if (!audio) return;
+
     if (isPlaying) {
-      player.pauseVideo();
+      audio.pause();
     } else {
-      setIsBuffering(true);
-      player.playVideo();
+      void startHtmlAudio(track);
     }
-  }, [isPlaying, isReady]);
+  }, [ensureYouTubePlayer, isPlaying, startHtmlAudio]);
 
-  const setVolume = useCallback((nextVol: number) => {
-    const clamped = Math.max(0, Math.min(100, Math.round(nextVol)));
-    setVolumeState(clamped);
-    volumeRef.current = clamped;
-    try {
-      localStorage.setItem(STORAGE_VOLUME_KEY, String(clamped));
-    } catch {
-      // Ignore storage errors.
-    }
-
-    const player = playerRef.current;
-    if (player) {
-      player.setVolume(clamped);
-      if (clamped > 0 && isMuted) {
-        player.unMute();
-        setIsMuted(false);
+  const setVolume = useCallback(
+    (nextVol: number) => {
+      const clamped = Math.max(0, Math.min(100, Math.round(nextVol)));
+      setVolumeState(clamped);
+      volumeRef.current = clamped;
+      try {
+        localStorage.setItem(STORAGE_VOLUME_KEY, String(clamped));
+      } catch {
+        // Ignore storage errors.
       }
-    }
-  }, [isMuted]);
+
+      if (audioRef.current) {
+        audioRef.current.volume = clamped / 100;
+        if (clamped > 0 && isMuted) {
+          audioRef.current.muted = false;
+        }
+      }
+
+      if (ytPlayerRef.current && ytReadyRef.current) {
+        ytPlayerRef.current.setVolume(clamped);
+        if (clamped > 0 && isMuted) {
+          ytPlayerRef.current.unMute();
+        }
+      }
+
+      if (clamped > 0 && isMuted) {
+        setIsMuted(false);
+        isMutedRef.current = false;
+      }
+    },
+    [isMuted]
+  );
 
   const toggleMute = useCallback(() => {
-    const player = playerRef.current;
     const nextMuted = !isMuted;
     setIsMuted(nextMuted);
-    if (player) {
+    isMutedRef.current = nextMuted;
+
+    if (audioRef.current) {
+      audioRef.current.muted = nextMuted;
+    }
+
+    if (ytPlayerRef.current && ytReadyRef.current) {
       if (nextMuted) {
-        player.mute();
+        ytPlayerRef.current.mute();
       } else {
-        player.unMute();
-        player.setVolume(volumeRef.current);
+        ytPlayerRef.current.unMute();
+        ytPlayerRef.current.setVolume(volumeRef.current);
       }
     }
   }, [isMuted]);
+
+  const displayTitle = liveSongTitle
+    ? `${liveSongTitle} · ${currentTrack.channel}`
+    : currentTrack.title;
 
   return (
     <FocusPlayerContext.Provider
       value={{
         currentTrack,
+        displayTitle,
         customTracks,
         isPlaying,
         isBuffering,
-        isReady,
         volume,
         isMuted,
         error,
         selectTrack,
-        playCustomUrl,
+        playCustomInput,
+        playLocalFile,
         removeCustomTrack,
         togglePlay,
         setVolume,
@@ -575,9 +815,9 @@ export function FocusPlayerProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-      {/* Hidden persistent YouTube player host so study music continues across tabs */}
+      {/* Hidden YouTube player host (only initialized if a user manually loads a YouTube URL) */}
       <div
-        ref={hostRef}
+        ref={ytHostRef}
         aria-hidden="true"
         className="pointer-events-none fixed -left-[9999px] -top-[9999px] h-px w-px overflow-hidden opacity-0"
       />

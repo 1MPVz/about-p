@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { FOCUS_CONTENT, type FocusTrack } from "@/data/content";
@@ -9,6 +9,7 @@ interface FocusMusicModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentTrack: FocusTrack;
+  displayTitle: string;
   customTracks: FocusTrack[];
   isPlaying: boolean;
   isBuffering: boolean;
@@ -20,6 +21,7 @@ interface FocusMusicModalProps {
   onToggleMute: () => void;
   onSelectTrack: (track: FocusTrack) => void;
   onSubmitCustomUrl: (url: string) => Promise<{ ok: boolean; error?: string }>;
+  onSelectLocalFile: (file: File) => void;
   onRemoveCustomTrack: (id: string) => void;
 }
 
@@ -27,6 +29,7 @@ export function FocusMusicModal({
   isOpen,
   onClose,
   currentTrack,
+  displayTitle,
   customTracks,
   isPlaying,
   isBuffering,
@@ -38,12 +41,14 @@ export function FocusMusicModal({
   onToggleMute,
   onSelectTrack,
   onSubmitCustomUrl,
+  onSelectLocalFile,
   onRemoveCustomTrack,
 }: FocusMusicModalProps) {
   const [mounted, setMounted] = useState(false);
   const [urlInput, setUrlInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -81,13 +86,22 @@ export function FocusMusicModal({
     if (result.ok) {
       setUrlInput("");
     } else {
-      setFormError(result.error ?? "Could not load that YouTube link.");
+      setFormError(result.error ?? "Could not load that audio link.");
     }
+  };
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      onSelectLocalFile(file);
+    }
+    event.target.value = "";
   };
 
   if (!mounted) return null;
 
   const displayVolume = isMuted ? 0 : volume;
+  const isAdFreeCurrent = currentTrack.source !== "youtube";
 
   return createPortal(
     <AnimatePresence>
@@ -116,9 +130,16 @@ export function FocusMusicModal({
             {/* Header */}
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1">
-                <p className="font-mono text-[11px] uppercase tracking-widest text-neutral-400">
-                  Monitor Audio
-                </p>
+                <div className="flex items-center gap-2">
+                  <p className="font-mono text-[11px] uppercase tracking-widest text-neutral-400">
+                    Monitor Audio
+                  </p>
+                  {isAdFreeCurrent && (
+                    <span className="rounded bg-teal-400/15 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-teal-300">
+                      Ad-Free
+                    </span>
+                  )}
+                </div>
                 <h2
                   id="focus-modal-title"
                   className="text-lg font-medium tracking-tight text-neutral-100"
@@ -186,11 +207,11 @@ export function FocusMusicModal({
 
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-neutral-100">
-                    {currentTrack.title}
+                    {displayTitle}
                   </p>
                   <p className="mt-0.5 font-mono text-[11px] text-neutral-400">
                     {isBuffering
-                      ? "Connecting to YouTube..."
+                      ? "Connecting to stream..."
                       : `${currentTrack.channel} · ${isPlaying ? "Playing" : "Paused"}`}
                   </p>
                 </div>
@@ -261,47 +282,19 @@ export function FocusMusicModal({
               )}
             </div>
 
-            {/* Paste any YouTube URL */}
-            <form onSubmit={handleSubmit} className="mt-5 space-y-2">
-              <label
-                htmlFor="youtube-url-input"
-                className="block font-mono text-[11px] uppercase tracking-wider text-neutral-400"
-              >
-                Your own YouTube link or video ID
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="youtube-url-input"
-                  type="text"
-                  value={urlInput}
-                  onChange={(event) => {
-                    setUrlInput(event.target.value);
-                    if (formError) setFormError(null);
-                  }}
-                  placeholder="https://www.youtube.com/watch?v=..."
-                  className="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-[#090b0f] px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-500 focus:border-teal-400 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={!urlInput.trim() || submitting}
-                  className="shrink-0 rounded-lg bg-neutral-100 px-4 py-2 text-xs font-medium text-neutral-900 transition-colors hover:bg-neutral-300 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  {submitting ? "Loading..." : "Play"}
-                </button>
-              </div>
-              {formError && (
-                <p className="text-xs text-red-400">{formError}</p>
-              )}
-            </form>
-
-            {/* Starter Presets */}
+            {/* Ad-Free Commercial-Free Starter Radio */}
             <div className="mt-6 space-y-2.5">
-              <p className="font-mono text-[11px] uppercase tracking-wider text-neutral-400">
-                Starter streams
-              </p>
+              <div className="flex items-center justify-between">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-neutral-400">
+                  Ad-free 24/7 focus radio
+                </p>
+                <span className="font-mono text-[10px] text-teal-300/80">
+                  Zero ads
+                </span>
+              </div>
               <ul className="space-y-1.5">
                 {FOCUS_CONTENT.presets.map((track) => {
-                  const isActive = currentTrack.videoId === track.videoId;
+                  const isActive = currentTrack.id === track.id;
                   return (
                     <li key={track.id}>
                       <button
@@ -322,15 +315,16 @@ export function FocusMusicModal({
                           </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
-                          {track.tag && (
-                            <span className="rounded bg-neutral-800 px-1.5 py-0.5 font-mono text-[10px] uppercase text-neutral-400">
-                              {track.tag}
-                            </span>
-                          )}
-                          {isActive && (
+                          {isActive ? (
                             <span className="font-mono text-[10px] font-medium uppercase text-teal-300">
                               {isPlaying ? "Playing" : "Selected"}
                             </span>
+                          ) : (
+                            track.tag && (
+                              <span className="rounded bg-neutral-800 px-1.5 py-0.5 font-mono text-[10px] uppercase text-neutral-400">
+                                {track.tag}
+                              </span>
+                            )
                           )}
                         </div>
                       </button>
@@ -340,15 +334,68 @@ export function FocusMusicModal({
               </ul>
             </div>
 
-            {/* User Added Tracks */}
+            {/* Play Your Own Audio (Local File or Stream URL / YouTube) */}
+            <div className="mt-6 space-y-3 border-t border-neutral-800/80 pt-5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-neutral-400">
+                  Your own music
+                </p>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-700 bg-[#131822] px-2.5 py-1 font-mono text-[11px] text-neutral-200 transition-colors hover:border-teal-400/70 hover:text-white"
+                >
+                  <span>+ Pick local MP3</span>
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="audio/*"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-2">
+                <div className="flex gap-2">
+                  <input
+                    id="custom-audio-input"
+                    type="text"
+                    value={urlInput}
+                    onChange={(event) => {
+                      setUrlInput(event.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    placeholder="Direct audio URL (ad-free) or YouTube link..."
+                    className="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-[#090b0f] px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-500 focus:border-teal-400 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!urlInput.trim() || submitting}
+                    className="shrink-0 rounded-lg bg-neutral-100 px-4 py-2 text-xs font-medium text-neutral-900 transition-colors hover:bg-neutral-300 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {submitting ? "Loading..." : "Play"}
+                  </button>
+                </div>
+                <p className="font-mono text-[10px] leading-relaxed text-neutral-500">
+                  Radio stations, local MP3/audio files, and direct stream URLs
+                  play 100% ad-free. YouTube links may still show YouTube ads.
+                </p>
+                {formError && (
+                  <p className="text-xs text-red-400">{formError}</p>
+                )}
+              </form>
+            </div>
+
+            {/* User Added Links */}
             {customTracks.length > 0 && (
-              <div className="mt-6 space-y-2.5">
+              <div className="mt-5 space-y-2">
                 <p className="font-mono text-[11px] uppercase tracking-wider text-neutral-400">
                   Your saved links
                 </p>
                 <ul className="space-y-1.5">
                   {customTracks.map((track) => {
-                    const isActive = currentTrack.videoId === track.videoId;
+                    const isActive = currentTrack.id === track.id;
                     return (
                       <li
                         key={track.id}

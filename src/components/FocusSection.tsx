@@ -9,6 +9,7 @@ export function FocusSection() {
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const {
     currentTrack,
+    displayTitle,
     customTracks,
     isPlaying,
     isBuffering,
@@ -16,7 +17,8 @@ export function FocusSection() {
     isMuted,
     error,
     selectTrack,
-    playCustomUrl,
+    playCustomInput,
+    playLocalFile,
     removeCustomTrack,
     togglePlay,
     setVolume,
@@ -26,7 +28,7 @@ export function FocusSection() {
   return (
     <>
       <PixelFocusScene
-        trackTitle={currentTrack.title}
+        trackTitle={displayTitle}
         isPlaying={isPlaying}
         isBuffering={isBuffering}
         onMonitorClick={() => setIsPickerOpen(true)}
@@ -36,6 +38,7 @@ export function FocusSection() {
         isOpen={isPickerOpen}
         onClose={() => setIsPickerOpen(false)}
         currentTrack={currentTrack}
+        displayTitle={displayTitle}
         customTracks={customTracks}
         isPlaying={isPlaying}
         isBuffering={isBuffering}
@@ -46,7 +49,8 @@ export function FocusSection() {
         onVolumeChange={setVolume}
         onToggleMute={toggleMute}
         onSelectTrack={(track) => selectTrack(track, true)}
-        onSubmitCustomUrl={playCustomUrl}
+        onSubmitCustomUrl={playCustomInput}
+        onSelectLocalFile={playLocalFile}
         onRemoveCustomTrack={removeCustomTrack}
       />
     </>

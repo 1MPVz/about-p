@@ -36,12 +36,20 @@ export interface NoteItem {
   body: string[];
 }
 
+export type FocusTrackSource = "stream" | "youtube" | "file";
+
 export interface FocusTrack {
   id: string;
-  videoId: string;
+  source: FocusTrackSource;
   title: string;
   channel: string;
   tag?: string;
+  /** Direct HTTPS audio stream or object URL (used when source is "stream" or "file") */
+  streamUrl?: string;
+  /** YouTube video ID (used only when source is "youtube") */
+  videoId?: string;
+  /** Fetch live song metadata from Nightwave Plaza API */
+  plazaLive?: boolean;
 }
 
 /**
@@ -184,36 +192,49 @@ export const NOTES_CONTENT = {
 
 export const FOCUS_CONTENT = {
   heading: "Focus",
-  subtitle: "Click the monitor to pick a study stream or paste any YouTube link.",
-  defaultTrackId: "claude-fm",
+  subtitle: "Click the monitor for ad-free study radio or your own audio.",
+  defaultTrackId: "nightwave-plaza",
   presets: [
     {
-      id: "claude-fm",
-      videoId: "tRsQsTMvPNg",
-      title: "Claude FM 🎵 music for thinking and building",
-      channel: "Claude",
-      tag: "live",
+      id: "nightwave-plaza",
+      source: "stream",
+      streamUrl: "https://radio.plaza.one/mp3",
+      plazaLive: true,
+      title: "Nightwave Plaza — 24/7 Chillwave",
+      channel: "Plaza One",
+      tag: "ad-free",
     },
     {
-      id: "synthwave-radio",
-      videoId: "4xDzrJKXOOY",
-      title: "synthwave radio 🌌 beats to chill/game to",
-      channel: "Lofi Girl",
-      tag: "live",
+      id: "box-lofi",
+      source: "stream",
+      streamUrl: "https://play.streamafrica.net/lofiradio",
+      title: "Box Lofi — Study Beats Radio",
+      channel: "Lofi Radio",
+      tag: "ad-free",
     },
     {
-      id: "chillhop-radio",
-      videoId: "5yx6BWlEVcY",
-      title: "Chillhop Radio - jazzy & lofi hip hop beats 🐾",
-      channel: "Chillhop Music",
-      tag: "live",
+      id: "nightride-chillsynth",
+      source: "stream",
+      streamUrl: "https://stream.nightride.fm/chillsynth.mp3",
+      title: "Chillsynth — Late Night Synthwave",
+      channel: "Nightride FM",
+      tag: "ad-free",
     },
     {
-      id: "1am-study",
-      videoId: "lTRiuFIWV54",
-      title: "1 A.M Study Session 📚 [lofi hip hop]",
-      channel: "Lofi Girl",
-      tag: "mix",
+      id: "nightride-spacesynth",
+      source: "stream",
+      streamUrl: "https://stream.nightride.fm/spacesynth.mp3",
+      title: "Spacesynth — Deep Ambient Focus",
+      channel: "Nightride FM",
+      tag: "ad-free",
+    },
+    {
+      id: "radioparadise-mellow",
+      source: "stream",
+      streamUrl: "https://stream.radioparadise.com/mellow-128",
+      title: "Mellow Mix — Listener-Supported Radio",
+      channel: "Radio Paradise",
+      tag: "ad-free",
     },
   ] satisfies FocusTrack[],
 };
