@@ -81,7 +81,7 @@ export function FocusTimerModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-sm dark:bg-black/60"
         >
           <motion.div
             key="timer-modal-panel"
@@ -93,16 +93,16 @@ export function FocusTimerModal({
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             onClick={(event) => event.stopPropagation()}
-            className="relative w-full max-w-sm rounded-2xl border border-neutral-800 bg-[#0d1016]/95 p-6 text-neutral-100 shadow-2xl backdrop-blur-md"
+            className="relative w-full max-w-sm rounded-2xl border border-neutral-200 bg-[#fafafa]/95 p-6 text-neutral-900 shadow-2xl backdrop-blur-md dark:border-neutral-800 dark:bg-[#0d1016]/95 dark:text-neutral-100"
           >
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1">
-                <p className="font-mono text-[11px] uppercase tracking-widest text-neutral-400">
+                <p className="font-mono text-[11px] uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
                   Desk Timer
                 </p>
                 <h2
                   id="timer-modal-title"
-                  className="text-lg font-medium tracking-tight text-neutral-100"
+                  className="text-lg font-medium tracking-tight text-neutral-900 dark:text-neutral-100"
                 >
                   Set countdown time
                 </h2>
@@ -112,7 +112,7 @@ export function FocusTimerModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close timer settings"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
               >
                 <svg
                   width="16"
@@ -142,14 +142,14 @@ export function FocusTimerModal({
                     value={minutesInput}
                     onChange={(event) => setMinutesInput(event.target.value)}
                     aria-label="Minutes"
-                    className="w-24 rounded-xl border border-neutral-700 bg-[#090b0f] py-3 text-center font-mono text-2xl font-medium text-teal-100 focus:border-teal-400 focus:outline-none"
+                    className="w-24 rounded-xl border border-neutral-300 bg-white py-3 text-center font-mono text-2xl font-medium text-neutral-900 focus:border-teal-600 focus:outline-none dark:border-neutral-700 dark:bg-[#090b0f] dark:text-teal-100 dark:focus:border-teal-400"
                   />
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-neutral-400">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
                     Min (0–59)
                   </span>
                 </label>
 
-                <span className="pb-5 font-mono text-2xl text-neutral-500">
+                <span className="pb-5 font-mono text-2xl text-neutral-400 dark:text-neutral-500">
                   :
                 </span>
 
@@ -161,9 +161,9 @@ export function FocusTimerModal({
                     value={secondsInput}
                     onChange={(event) => setSecondsInput(event.target.value)}
                     aria-label="Seconds"
-                    className="w-24 rounded-xl border border-neutral-700 bg-[#090b0f] py-3 text-center font-mono text-2xl font-medium text-teal-100 focus:border-teal-400 focus:outline-none"
+                    className="w-24 rounded-xl border border-neutral-300 bg-white py-3 text-center font-mono text-2xl font-medium text-neutral-900 focus:border-teal-600 focus:outline-none dark:border-neutral-700 dark:bg-[#090b0f] dark:text-teal-100 dark:focus:border-teal-400"
                   />
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-neutral-400">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
                     Sec (0–59)
                   </span>
                 </label>
@@ -171,7 +171,7 @@ export function FocusTimerModal({
 
               {/* Quick presets */}
               <div className="space-y-2">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-neutral-400">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
                   Quick presets
                 </p>
                 <div className="grid grid-cols-3 gap-2">
@@ -183,7 +183,7 @@ export function FocusTimerModal({
                         onSaveDuration(preset.minutes, preset.seconds);
                         onClose();
                       }}
-                      className="rounded-lg border border-neutral-800 bg-[#131822] py-1.5 font-mono text-xs text-neutral-200 transition-colors hover:border-teal-400/70 hover:text-white"
+                      className="rounded-lg border border-neutral-200 bg-white py-1.5 font-mono text-xs text-neutral-800 transition-colors hover:border-teal-600 hover:text-neutral-950 dark:border-neutral-800 dark:bg-[#131822] dark:text-neutral-200 dark:hover:border-teal-400/70 dark:hover:text-white"
                     >
                       {preset.label}
                     </button>
@@ -195,13 +195,13 @@ export function FocusTimerModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-lg border border-neutral-800 px-4 py-2 text-xs font-medium text-neutral-300 transition-colors hover:bg-neutral-800"
+                  className="rounded-lg border border-neutral-300 px-4 py-2 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-200/60 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-800"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-teal-400 px-4 py-2 text-xs font-medium text-[#090d12] transition-colors hover:bg-teal-300"
+                  className="rounded-lg bg-neutral-900 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-neutral-700 dark:bg-teal-400 dark:text-[#090d12] dark:hover:bg-teal-300"
                 >
                   Set timer
                 </button>

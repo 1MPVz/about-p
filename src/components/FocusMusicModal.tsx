@@ -113,7 +113,7 @@ export function FocusMusicModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-sm dark:bg-black/60"
         >
           <motion.div
             key="focus-modal-panel"
@@ -125,24 +125,24 @@ export function FocusMusicModal({
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             onClick={(event) => event.stopPropagation()}
-            className="relative max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-neutral-800 bg-[#0d1016]/95 p-6 text-neutral-100 shadow-2xl backdrop-blur-md sm:p-7"
+            className="relative max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-neutral-200 bg-[#fafafa]/95 p-6 text-neutral-900 shadow-2xl backdrop-blur-md dark:border-neutral-800 dark:bg-[#0d1016]/95 dark:text-neutral-100 sm:p-7"
           >
             {/* Header */}
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <p className="font-mono text-[11px] uppercase tracking-widest text-neutral-400">
+                  <p className="font-mono text-[11px] uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
                     Monitor Audio
                   </p>
                   {isAdFreeCurrent && (
-                    <span className="rounded bg-teal-400/15 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-teal-300">
+                    <span className="rounded bg-teal-600/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-teal-700 dark:bg-teal-400/15 dark:text-teal-300">
                       Ad-Free
                     </span>
                   )}
                 </div>
                 <h2
                   id="focus-modal-title"
-                  className="text-lg font-medium tracking-tight text-neutral-100"
+                  className="text-lg font-medium tracking-tight text-neutral-900 dark:text-neutral-100"
                 >
                   Focus music & controls
                 </h2>
@@ -152,7 +152,7 @@ export function FocusMusicModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close music picker"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
               >
                 <svg
                   width="16"
@@ -172,13 +172,13 @@ export function FocusMusicModal({
             </div>
 
             {/* Now Playing + Play/Pause + Volume Bar */}
-            <div className="mt-5 space-y-3.5 rounded-xl border border-neutral-800 bg-[#131822]/85 p-4">
+            <div className="mt-5 space-y-3.5 rounded-xl border border-neutral-200 bg-white/90 p-4 dark:border-neutral-800 dark:bg-[#131822]/85">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={onTogglePlay}
                   aria-label={isPlaying ? "Pause music" : "Play music"}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-400 text-[#090d12] transition-colors hover:bg-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:bg-teal-400 dark:text-[#090d12] dark:hover:bg-teal-300"
                 >
                   {isPlaying ? (
                     <svg
@@ -206,10 +206,10 @@ export function FocusMusicModal({
                 </button>
 
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-neutral-100">
+                  <p className="truncate text-sm font-medium text-neutral-900 dark:text-neutral-100">
                     {displayTitle}
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] text-neutral-400">
+                  <p className="mt-0.5 font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
                     {isBuffering
                       ? "Connecting to stream..."
                       : `${currentTrack.channel} · ${isPlaying ? "Playing" : "Paused"}`}
@@ -218,12 +218,12 @@ export function FocusMusicModal({
               </div>
 
               {/* Volume Adjust Bar */}
-              <div className="flex items-center gap-3 border-t border-neutral-800/90 pt-3">
+              <div className="flex items-center gap-3 border-t border-neutral-200 pt-3 dark:border-neutral-800/90">
                 <button
                   type="button"
                   onClick={onToggleMute}
                   aria-label={displayVolume === 0 ? "Unmute" : "Mute"}
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
                 >
                   {displayVolume === 0 ? (
                     <svg
@@ -269,26 +269,28 @@ export function FocusMusicModal({
                     onVolumeChange(Number(event.target.value))
                   }
                   aria-label="Volume"
-                  className="h-1.5 flex-1 cursor-pointer accent-teal-400"
+                  className="h-1.5 flex-1 cursor-pointer accent-teal-600 dark:accent-teal-400"
                 />
 
-                <span className="w-9 text-right font-mono text-[11px] text-neutral-400">
+                <span className="w-9 text-right font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
                   {displayVolume}%
                 </span>
               </div>
 
               {playerError && (
-                <p className="font-mono text-xs text-red-400">{playerError}</p>
+                <p className="font-mono text-xs text-red-600 dark:text-red-400">
+                  {playerError}
+                </p>
               )}
             </div>
 
             {/* Ad-Free Commercial-Free Starter Radio */}
             <div className="mt-6 space-y-2.5">
               <div className="flex items-center justify-between">
-                <p className="font-mono text-[11px] uppercase tracking-wider text-neutral-400">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
                   Ad-free 24/7 focus radio
                 </p>
-                <span className="font-mono text-[10px] text-teal-300/80">
+                <span className="font-mono text-[10px] text-teal-700 dark:text-teal-300/80">
                   Zero ads
                 </span>
               </div>
@@ -302,26 +304,26 @@ export function FocusMusicModal({
                         onClick={() => onSelectTrack(track)}
                         className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
                           isActive
-                            ? "border-teal-400/70 bg-teal-400/10"
-                            : "border-neutral-800 hover:border-neutral-600"
+                            ? "border-teal-600/60 bg-teal-600/10 dark:border-teal-400/70 dark:bg-teal-400/10"
+                            : "border-neutral-200 hover:border-neutral-400 dark:border-neutral-800 dark:hover:border-neutral-600"
                         }`}
                       >
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-neutral-100">
+                          <p className="truncate text-sm font-medium text-neutral-900 dark:text-neutral-100">
                             {track.title}
                           </p>
-                          <p className="mt-0.5 font-mono text-[11px] text-neutral-400">
+                          <p className="mt-0.5 font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
                             {track.channel}
                           </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
                           {isActive ? (
-                            <span className="font-mono text-[10px] font-medium uppercase text-teal-300">
+                            <span className="font-mono text-[10px] font-medium uppercase text-teal-700 dark:text-teal-300">
                               {isPlaying ? "Playing" : "Selected"}
                             </span>
                           ) : (
                             track.tag && (
-                              <span className="rounded bg-neutral-800 px-1.5 py-0.5 font-mono text-[10px] uppercase text-neutral-400">
+                              <span className="rounded bg-neutral-200/70 px-1.5 py-0.5 font-mono text-[10px] uppercase text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400">
                                 {track.tag}
                               </span>
                             )
@@ -334,16 +336,16 @@ export function FocusMusicModal({
               </ul>
             </div>
 
-            {/* Play Your Own Audio (Local File or Stream URL / YouTube) */}
-            <div className="mt-6 space-y-3 border-t border-neutral-800/80 pt-5">
+            {/* Play Your Own Audio */}
+            <div className="mt-6 space-y-3 border-t border-neutral-200 pt-5 dark:border-neutral-800/80">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-mono text-[11px] uppercase tracking-wider text-neutral-400">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
                   Your own music
                 </p>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-700 bg-[#131822] px-2.5 py-1 font-mono text-[11px] text-neutral-200 transition-colors hover:border-teal-400/70 hover:text-white"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-2.5 py-1 font-mono text-[11px] text-neutral-700 transition-colors hover:border-teal-600 hover:text-neutral-950 dark:border-neutral-700 dark:bg-[#131822] dark:text-neutral-200 dark:hover:border-teal-400/70 dark:hover:text-white"
                 >
                   <span>+ Pick local MP3</span>
                 </button>
@@ -367,12 +369,12 @@ export function FocusMusicModal({
                       if (formError) setFormError(null);
                     }}
                     placeholder="Direct audio URL (ad-free) or YouTube link..."
-                    className="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-[#090b0f] px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-500 focus:border-teal-400 focus:outline-none"
+                    className="min-w-0 flex-1 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-teal-600 focus:outline-none dark:border-neutral-700 dark:bg-[#090b0f] dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus:border-teal-400"
                   />
                   <button
                     type="submit"
                     disabled={!urlInput.trim() || submitting}
-                    className="shrink-0 rounded-lg bg-neutral-100 px-4 py-2 text-xs font-medium text-neutral-900 transition-colors hover:bg-neutral-300 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="shrink-0 rounded-lg bg-neutral-900 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300"
                   >
                     {submitting ? "Loading..." : "Play"}
                   </button>
@@ -382,7 +384,9 @@ export function FocusMusicModal({
                   play 100% ad-free. YouTube links may still show YouTube ads.
                 </p>
                 {formError && (
-                  <p className="text-xs text-red-400">{formError}</p>
+                  <p className="text-xs text-red-600 dark:text-red-400">
+                    {formError}
+                  </p>
                 )}
               </form>
             </div>
@@ -390,7 +394,7 @@ export function FocusMusicModal({
             {/* User Added Links */}
             {customTracks.length > 0 && (
               <div className="mt-5 space-y-2">
-                <p className="font-mono text-[11px] uppercase tracking-wider text-neutral-400">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
                   Your saved links
                 </p>
                 <ul className="space-y-1.5">
@@ -401,8 +405,8 @@ export function FocusMusicModal({
                         key={track.id}
                         className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 transition-colors ${
                           isActive
-                            ? "border-teal-400/70 bg-teal-400/10"
-                            : "border-neutral-800 hover:border-neutral-600"
+                            ? "border-teal-600/60 bg-teal-600/10 dark:border-teal-400/70 dark:bg-teal-400/10"
+                            : "border-neutral-200 hover:border-neutral-400 dark:border-neutral-800 dark:hover:border-neutral-600"
                         }`}
                       >
                         <button
@@ -410,10 +414,10 @@ export function FocusMusicModal({
                           onClick={() => onSelectTrack(track)}
                           className="min-w-0 flex-1 text-left"
                         >
-                          <p className="truncate text-sm font-medium text-neutral-100">
+                          <p className="truncate text-sm font-medium text-neutral-900 dark:text-neutral-100">
                             {track.title}
                           </p>
-                          <p className="mt-0.5 font-mono text-[11px] text-neutral-400">
+                          <p className="mt-0.5 font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
                             {track.channel}
                           </p>
                         </button>
@@ -421,7 +425,7 @@ export function FocusMusicModal({
                           type="button"
                           onClick={() => onRemoveCustomTrack(track.id)}
                           aria-label={`Remove ${track.title}`}
-                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
                         >
                           <svg
                             width="13"
