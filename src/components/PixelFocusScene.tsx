@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface PixelFocusSceneProps {
   trackTitle: string;
@@ -39,7 +39,13 @@ interface Building {
   w: number;
   h: number;
   color: string;
-  windows: Array<{ rx: number; ry: number; rw: number; color: string; blinkSeed: number }>;
+  windows: Array<{
+    rx: number;
+    ry: number;
+    rw: number;
+    color: string;
+    blinkSeed: number;
+  }>;
 }
 
 function createInitialRain(): RainDrop[] {
@@ -58,17 +64,17 @@ function createInitialRain(): RainDrop[] {
 }
 
 const STARS: Star[] = [
-  { x: 24, y: 27, phase: 0, color: "#fff7e6", size: 1 },
-  { x: 38, y: 24, phase: 1.4, color: "#d6e9ff", size: 1 },
-  { x: 52, y: 31, phase: 2.3, color: "#f8b4d9", size: 1 },
-  { x: 64, y: 26, phase: 0.7, color: "#fff7e6", size: 1 },
-  { x: 83, y: 29, phase: 1.9, color: "#b7f4ec", size: 1 },
-  { x: 96, y: 34, phase: 3.1, color: "#fff7e6", size: 1 },
-  { x: 112, y: 25, phase: 0.4, color: "#f8b4d9", size: 1 },
-  { x: 121, y: 37, phase: 2.8, color: "#fff7e6", size: 2 },
-  { x: 126, y: 31, phase: 1.1, color: "#d6e9ff", size: 1 },
-  { x: 31, y: 42, phase: 2.1, color: "#d6e9ff", size: 1 },
-  { x: 89, y: 44, phase: 0.9, color: "#f8b4d9", size: 1 },
+  { x: 24, y: 27, phase: 0, color: "#e8eef7", size: 1 },
+  { x: 38, y: 24, phase: 1.4, color: "#cbd8ea", size: 1 },
+  { x: 52, y: 31, phase: 2.3, color: "#d6b8c9", size: 1 },
+  { x: 64, y: 26, phase: 0.7, color: "#e8eef7", size: 1 },
+  { x: 83, y: 29, phase: 1.9, color: "#b7e4df", size: 1 },
+  { x: 96, y: 34, phase: 3.1, color: "#e8eef7", size: 1 },
+  { x: 112, y: 25, phase: 0.4, color: "#cbd8ea", size: 1 },
+  { x: 121, y: 37, phase: 2.8, color: "#f1f5f9", size: 2 },
+  { x: 126, y: 31, phase: 1.1, color: "#cbd8ea", size: 1 },
+  { x: 31, y: 42, phase: 2.1, color: "#cbd8ea", size: 1 },
+  { x: 89, y: 44, phase: 0.9, color: "#e2e8f0", size: 1 },
 ];
 
 function createSkyline(): Building[] {
@@ -85,7 +91,7 @@ function createSkyline(): Building[] {
     { x: 123, w: 11, h: 36, front: true },
   ];
 
-  const winColors = ["#f2d9b8", "#e8be96", "#cfa088", "#fff0d9"];
+  const winColors = ["#f0d4b0", "#deb58f", "#c29478", "#fae8cf"];
 
   return specs.map((spec, idx) => {
     const windows: Building["windows"] = [];
@@ -107,7 +113,7 @@ function createSkyline(): Building[] {
       x: spec.x,
       w: spec.w,
       h: spec.h,
-      color: spec.front ? "#160a2c" : "#221040",
+      color: spec.front ? "#080b10" : "#10141c",
       windows,
     };
   });
@@ -135,9 +141,7 @@ function drawAntigravitySprite(
 
   for (let py = 0; py < size; py++) {
     const v = py / (size - 1);
-    // Smooth parabolic outer dome widening into flared feet
     const outerHalf = Math.pow(Math.max(v, 0.001), 0.54) * 0.94;
-    // Wide curved arch cutout on the lower half
     const innerHalf =
       v > 0.56 ? Math.pow((v - 0.56) / 0.44, 0.58) * 0.57 : -1;
 
@@ -145,7 +149,6 @@ function drawAntigravitySprite(
       const u = (px / (size - 1)) * 2 - 1;
       const absU = Math.abs(u);
 
-      // Slightly round the very bottom corners of each foot
       const footRoundTrim = v > 0.92 && absU > 0.87 ? 0.08 : 0;
       const insideOuter = absU <= outerHalf - footRoundTrim;
       const outsideInner = innerHalf < 0 || absU >= innerHalf;
@@ -153,15 +156,12 @@ function drawAntigravitySprite(
       if (insideOuter && outsideInner) {
         mask[py][px] = true;
 
-        // Assign authentic 8-bit palette inspired by the Antigravity logo gradient
         const dither = (px + py) % 2 === 0;
         let color = "#2979ff";
 
         if (v < 0.16) {
-          // Warm yellow-orange apex
           color = u > 0.06 ? "#f97316" : "#facc15";
         } else if (v < 0.44 && u < -0.08) {
-          // Left shoulder: green blending into teal-blue
           if (v < 0.24) {
             color = dither ? "#84cc16" : "#34a853";
           } else if (v < 0.36) {
@@ -170,7 +170,6 @@ function drawAntigravitySprite(
             color = dither ? "#22c55e" : "#0ea5e9";
           }
         } else if (v < 0.44 && u > 0.06) {
-          // Right shoulder: coral-red blending into indigo-blue
           if (v < 0.28) {
             color = dither ? "#fb7185" : "#ea4335";
           } else if (v < 0.37) {
@@ -179,17 +178,13 @@ function drawAntigravitySprite(
             color = dither ? "#a855f7" : "#3b82f6";
           }
         } else if (v < 0.36) {
-          // Center-upper transition
           color = dither ? "#38bdf8" : "#3b82f6";
         } else if (v > 0.78) {
-          // Lower legs rich electric blue with subtle depth
           color = absU > outerHalf - 0.14 ? "#1d4ed8" : "#2563eb";
         } else {
-          // Bright electric Antigravity blue core
           color = dither ? "#3b82f6" : "#2979ff";
         }
 
-        // Subtle cyan monitor-light highlight on top-most rim pixels
         if (py <= 2 && glowPulse && Math.abs(u) < 0.22) {
           color = "#fde047";
         }
@@ -199,8 +194,8 @@ function drawAntigravitySprite(
     }
   }
 
-  // Draw crisp 1px dark outline so sprite pops cleanly off chair & desk
-  ctx.fillStyle = "#090614";
+  // Crisp 1px dark outline
+  ctx.fillStyle = "#06080c";
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
       if (mask[py][px]) continue;
@@ -215,7 +210,6 @@ function drawAntigravitySprite(
     }
   }
 
-  // Draw colored sprite pixels
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
       if (mask[py][px]) {
@@ -232,12 +226,48 @@ export function PixelFocusScene({
   isBuffering,
   onMonitorClick,
 }: PixelFocusSceneProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const playingRef = useRef(isPlaying);
+  const [stageBox, setStageBox] = useState<{
+    width: number;
+    height: number;
+    left: number;
+    top: number;
+  } | null>(null);
 
   useEffect(() => {
     playingRef.current = isPlaying;
   }, [isPlaying]);
+
+  // Compute true full-viewport "cover" geometry so canvas + clickable monitor stay 100% aligned
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const updateLayout = () => {
+      const cw = container.clientWidth;
+      const ch = container.clientHeight;
+      if (!cw || !ch) return;
+
+      const scale = Math.max(cw / LOGICAL_WIDTH, ch / LOGICAL_HEIGHT);
+      const width = Math.ceil(LOGICAL_WIDTH * scale);
+      const height = Math.ceil(LOGICAL_HEIGHT * scale);
+
+      // On narrow/portrait viewports, pan toward the monitor & chair on the right side
+      const horizontalBias = cw / ch < 1.2 ? 0.72 : 0.5;
+      const left = Math.round((cw - width) * horizontalBias);
+      // Slight downward bias so monitor & chair remain comfortably clear of the top nav
+      const top = Math.round((ch - height) * 0.55);
+
+      setStageBox({ width, height, left, top });
+    };
+
+    updateLayout();
+    const observer = new ResizeObserver(updateLayout);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -272,34 +302,34 @@ export function PixelFocusScene({
       const playing = playingRef.current;
       ctx.imageSmoothingEnabled = false;
 
-      // 1. Dark night room wall
-      ctx.fillStyle = "#10081f";
+      // 1. Deep charcoal-noir room wall (matching user's dark reference)
+      ctx.fillStyle = "#090b0f";
       ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-      // Subtle dithered room wall texture on right side
-      ctx.fillStyle = "#150b29";
+      // Subtle dithered dark-slate wall texture on right side
+      ctx.fillStyle = "#11151c";
       for (let y = 0; y < 108; y += 4) {
-        for (let x = 140 + (y % 8 === 0 ? 0 : 2); x < LOGICAL_WIDTH; x += 4) {
+        for (let x = 138 + (y % 8 === 0 ? 0 : 2); x < LOGICAL_WIDTH; x += 4) {
           ctx.fillRect(x, y, 1, 1);
         }
       }
 
-      // 2. Window Sky (x: 14..134, y: 10..102)
+      // 2. Dark Midnight Window Sky (x: 14..134, y: 10..102)
       const wx = 14;
       const wy = 10;
       const ww = 120;
       const wh = 92;
 
-      ctx.fillStyle = "#160a2d";
+      ctx.fillStyle = "#080a0e";
       ctx.fillRect(wx, wy, ww, 26);
-      drawDitherBand(wx, wy + 26, ww, 6, "#160a2d", "#261147");
-      ctx.fillStyle = "#261147";
+      drawDitherBand(wx, wy + 26, ww, 6, "#080a0e", "#0e1218");
+      ctx.fillStyle = "#0e1218";
       ctx.fillRect(wx, wy + 32, ww, 18);
-      drawDitherBand(wx, wy + 50, ww, 6, "#261147", "#3b1b66");
-      ctx.fillStyle = "#3b1b66";
+      drawDitherBand(wx, wy + 50, ww, 6, "#0e1218", "#141a23");
+      ctx.fillStyle = "#141a23";
       ctx.fillRect(wx, wy + 56, ww, 20);
-      drawDitherBand(wx, wy + 76, ww, 6, "#3b1b66", "#4e247d");
-      ctx.fillStyle = "#4e247d";
+      drawDitherBand(wx, wy + 76, ww, 6, "#141a23", "#19202b");
+      ctx.fillStyle = "#19202b";
       ctx.fillRect(wx, wy + 82, ww, 10);
 
       // Twinkling stars
@@ -311,8 +341,8 @@ export function PixelFocusScene({
         }
       }
 
-      // Distant soft city horizon mound
-      ctx.fillStyle = "#271346";
+      // Subtle dark horizon skyline base
+      ctx.fillStyle = "#0c1016";
       ctx.fillRect(wx, 86, ww, 16);
 
       // Pixel city skyline
@@ -322,9 +352,7 @@ export function PixelFocusScene({
         ctx.fillRect(b.x, topY, b.w, b.h);
 
         for (const win of b.windows) {
-          // Subtle occasional window flicker
-          const off =
-            win.blinkSeed === 3 && Math.floor(frame / 45) % 4 === 0;
+          const off = win.blinkSeed === 3 && Math.floor(frame / 45) % 4 === 0;
           if (!off) {
             ctx.fillStyle = win.color;
             ctx.fillRect(b.x + win.rx, topY + win.ry, win.rw, 2);
@@ -333,20 +361,20 @@ export function PixelFocusScene({
       }
 
       // Blinking red radio antenna on tallest skyscraper
-      ctx.fillStyle = "#2e1a52";
+      ctx.fillStyle = "#1e2430";
       ctx.fillRect(58, 42, 1, 6);
-      ctx.fillStyle = Math.floor(frame / 10) % 2 === 0 ? "#f43f5e" : "#7f1d1d";
+      ctx.fillStyle = Math.floor(frame / 10) % 2 === 0 ? "#e11d48" : "#5c1424";
       ctx.fillRect(58, 41, 1, 1);
 
-      // Iconic neon rooftop signs (homage to reference pixel art)
-      ctx.fillStyle = "#e11d74";
+      // Subtle neon rooftop accents
+      ctx.fillStyle = "#d81b60";
       ctx.fillRect(88, 72, 13, 6);
-      ctx.fillStyle = "#fb7185";
+      ctx.fillStyle = "#f472b6";
       ctx.fillRect(90, 73, 9, 1);
 
-      ctx.fillStyle = "#3db8a7";
+      ctx.fillStyle = "#36a89a";
       ctx.fillRect(103, 65, 6, 13);
-      ctx.fillStyle = "#86efac";
+      ctx.fillStyle = "#7ee8d8";
       ctx.fillRect(104, 67, 1, 9);
 
       // 3. Animated 8-bit Rain (clipped inside window panes)
@@ -356,19 +384,17 @@ export function PixelFocusScene({
       ctx.clip();
 
       for (const drop of rain) {
-        ctx.fillStyle = drop.layer === 1 ? "#9bbcf0" : "#5e72a8";
+        ctx.fillStyle = drop.layer === 1 ? "#9bbcf0" : "#516482";
         for (let seg = 0; seg < drop.length; seg++) {
           const rx = Math.round(drop.x - seg * 0.35);
           const ry = Math.round(drop.y + seg);
           ctx.fillRect(rx, ry, 1, 1);
         }
 
-        // Advance raindrop
         drop.y += drop.speed;
         drop.x -= drop.speed * 0.32;
         if (drop.y > 103) {
-          // Tiny splash tick on sill
-          ctx.fillStyle = "#b4cdf5";
+          ctx.fillStyle = "#a7c4ed";
           ctx.fillRect(Math.round(drop.x) - 1, 100, 1, 1);
           ctx.fillRect(Math.round(drop.x) + 1, 100, 1, 1);
 
@@ -381,36 +407,32 @@ export function PixelFocusScene({
       }
       ctx.restore();
 
-      // 4. Window Blinds & Frame
-      ctx.fillStyle = "#090514";
-      ctx.fillRect(11, 7, 126, 4); // top frame
-      ctx.fillRect(11, 101, 126, 4); // sill
-      ctx.fillRect(11, 7, 4, 98); // left frame
-      ctx.fillRect(133, 7, 4, 98); // right frame
-      ctx.fillRect(72, 7, 3, 98); // center mullion
+      // 4. Matte Black Window Blinds & Frame
+      ctx.fillStyle = "#05070a";
+      ctx.fillRect(11, 7, 126, 4);
+      ctx.fillRect(11, 101, 126, 4);
+      ctx.fillRect(11, 7, 4, 98);
+      ctx.fillRect(133, 7, 4, 98);
+      ctx.fillRect(72, 7, 3, 98);
 
-      // Subtle inner sill rim highlight
-      ctx.fillStyle = "#24193d";
+      ctx.fillStyle = "#181d26";
       ctx.fillRect(15, 101, 118, 1);
 
-      // Venetian blinds slats at top of window
       for (let by = 11; by <= 21; by += 3) {
-        ctx.fillStyle = "#17112b";
+        ctx.fillStyle = "#101319";
         ctx.fillRect(15, by, 118, 2);
-        ctx.fillStyle = "#261d45";
+        ctx.fillStyle = "#1d222c";
         ctx.fillRect(15, by, 118, 1);
       }
-      // Blind pull cord on left pane
-      ctx.fillStyle = "#0b0717";
+      ctx.fillStyle = "#06080b";
       ctx.fillRect(20, 22, 1, 56);
       ctx.fillRect(19, 54, 3, 9);
 
-      // 5. Wall Poster (upper right)
-      ctx.fillStyle = "#090512";
+      // 5. Dark Framed Wall Poster (upper right)
+      ctx.fillStyle = "#05070a";
       ctx.fillRect(198, 10, 30, 27);
-      ctx.fillStyle = "#160d2b";
+      ctx.fillStyle = "#0e121a";
       ctx.fillRect(200, 12, 26, 23);
-      // Abstract retro pixel poster graphic
       ctx.fillStyle = "#0284c7";
       ctx.fillRect(205, 16, 4, 9);
       ctx.fillRect(209, 19, 3, 5);
@@ -420,112 +442,118 @@ export function PixelFocusScene({
       ctx.fillStyle = "#475569";
       ctx.fillRect(205, 31, 6, 1);
       ctx.fillRect(214, 31, 6, 1);
-      // Corner tape strips
       ctx.fillStyle = "#64748b";
       ctx.fillRect(197, 11, 2, 2);
       ctx.fillRect(227, 11, 2, 2);
       ctx.fillRect(227, 35, 2, 2);
 
-      // 6. Subtle Guitar Neck silhouette left of desk (nod to ref image)
-      ctx.fillStyle = "#0c0714";
+      // 6. Subtle Guitar Neck silhouette left of desk
+      ctx.fillStyle = "#07080c";
       ctx.fillRect(68, 106, 6, 10);
       ctx.fillRect(70, 116, 3, 34);
-      ctx.fillStyle = "#251c33";
+      ctx.fillStyle = "#1f242f";
       ctx.fillRect(69, 108, 1, 1);
       ctx.fillRect(72, 108, 1, 1);
       ctx.fillRect(69, 111, 1, 1);
       ctx.fillRect(72, 111, 1, 1);
 
-      // 7. Desk Surface & Ambient CRT Monitor Glow
-      ctx.fillStyle = "#191114";
+      // 7. Dark Espresso Desk Surface & Subtle CRT Glow
+      ctx.fillStyle = "#161112";
       ctx.fillRect(78, 105, 162, 45);
-      ctx.fillStyle = "#261a1f";
+      ctx.fillStyle = "#241c1d";
       ctx.fillRect(78, 105, 162, 2);
-      ctx.fillStyle = "#110a0d";
-      ctx.fillRect(78, 122, 162, 28);
+      ctx.fillStyle = "#0e0b0c";
+      ctx.fillRect(78, 123, 162, 27);
 
-      // Warm-cyan desk glow pool from CRT monitor
+      // Subtle dark-teal glow cast from CRT monitor onto desk
       const glowAlpha = playing
-        ? 0.2 + Math.sin(frame * 0.22) * 0.04
-        : 0.14;
+        ? 0.14 + Math.sin(frame * 0.22) * 0.03
+        : 0.09;
       ctx.fillStyle = `rgba(45, 212, 191, ${glowAlpha.toFixed(3)})`;
-      ctx.fillRect(118, 107, 110, 13);
-      ctx.fillStyle = `rgba(125, 211, 252, ${(glowAlpha * 0.65).toFixed(3)})`;
-      ctx.fillRect(128, 108, 90, 9);
+      ctx.fillRect(120, 107, 104, 13);
 
-      // Steaming pixel coffee mug on left side of desk
-      ctx.fillStyle = "#e2e8f0";
+      // Steaming pixel coffee mug
+      ctx.fillStyle = "#cbd5e1";
       ctx.fillRect(102, 97, 9, 9);
-      ctx.fillStyle = "#94a3b8";
+      ctx.fillStyle = "#64748b";
       ctx.fillRect(109, 97, 2, 9);
-      ctx.fillRect(111, 99, 2, 5); // handle
+      ctx.fillRect(111, 99, 2, 5);
       ctx.fillStyle = "#1e293b";
-      ctx.fillRect(103, 98, 6, 1); // coffee top
-      // Animated rising pixel steam
+      ctx.fillRect(103, 98, 6, 1);
       const steamOffset = Math.floor(frame / 6) % 4;
-      ctx.fillStyle = "rgba(226, 232, 240, 0.45)";
+      ctx.fillStyle = "rgba(203, 213, 225, 0.35)";
       ctx.fillRect(104 + (steamOffset % 2), 94 - steamOffset, 1, 2);
       ctx.fillRect(108 - (steamOffset % 2), 92 - ((steamOffset + 2) % 4), 1, 2);
 
-      // Pixel mouse on right side of desk
-      ctx.fillStyle = "#334155";
-      ctx.fillRect(218, 111, 9, 6);
-      ctx.fillStyle = "#64748b";
-      ctx.fillRect(219, 111, 7, 2);
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(222, 111, 1, 3);
-      ctx.fillRect(221, 108, 1, 3); // mouse cord
+      // Sleek pixel keyboard on desk in front of monitor (matching user's pic)
+      ctx.fillStyle = "#0c1016";
+      ctx.fillRect(128, 111, 74, 8);
+      ctx.fillStyle = "#1f2633";
+      ctx.fillRect(129, 111, 72, 7);
+      ctx.fillStyle = "#374151";
+      for (let kx = 131; kx <= 197; kx += 4) {
+        ctx.fillRect(kx, 112, 3, 1);
+        ctx.fillRect(kx, 114, 3, 1);
+      }
+      // Spacebar & bottom key row
+      ctx.fillRect(131, 116, 12, 1);
+      ctx.fillRect(146, 116, 36, 1);
+      ctx.fillRect(185, 116, 15, 1);
 
-      // 8. Retro Desktop PC Base Unit
-      ctx.fillStyle = "#162038";
+      // Pixel mouse on right side of desk
+      ctx.fillStyle = "#262f3f";
+      ctx.fillRect(216, 112, 9, 6);
+      ctx.fillStyle = "#4b5563";
+      ctx.fillRect(217, 112, 7, 2);
+      ctx.fillStyle = "#0c1016";
+      ctx.fillRect(220, 112, 1, 3);
+      ctx.fillRect(219, 108, 1, 4);
+
+      // 8. Dark Slate Retro Desktop PC Base Unit
+      ctx.fillStyle = "#131822";
       ctx.fillRect(132, 97, 82, 11);
-      ctx.fillStyle = "#2b3d63";
+      ctx.fillStyle = "#232c3d";
       ctx.fillRect(132, 97, 82, 2);
-      ctx.fillStyle = "#0d1324";
-      ctx.fillRect(148, 101, 28, 2); // floppy slot
-      ctx.fillRect(182, 101, 14, 2); // vent
-      // Glowing green power LED
+      ctx.fillStyle = "#090c12";
+      ctx.fillRect(148, 101, 28, 2);
+      ctx.fillRect(182, 101, 14, 2);
       ctx.fillStyle = "#4ade80";
       ctx.fillRect(137, 102, 3, 2);
-      // Blinking amber activity LED when playing
       ctx.fillStyle =
-        playing && Math.floor(frame / 5) % 3 === 0 ? "#fbbf24" : "#78350f";
+        playing && Math.floor(frame / 5) % 3 === 0 ? "#fbbf24" : "#6b3a0f";
       ctx.fillRect(205, 102, 3, 2);
 
-      // 9. Retro CRT Monitor Casing
-      ctx.fillStyle = "#0c101d";
-      ctx.fillRect(128, 40, 90, 57); // outer shell
-      ctx.fillStyle = "#1e2942";
-      ctx.fillRect(130, 42, 86, 53); // inner bezel
-      ctx.fillStyle = "#33476b";
-      ctx.fillRect(130, 42, 86, 1); // top bezel highlight
-      ctx.fillStyle = "#0a0e1a";
-      ctx.fillRect(132, 44, 82, 48); // recessed screen frame
-      // Monitor status LED
-      ctx.fillStyle = playing ? "#2dd4bf" : "#94a3b8";
+      // 9. Dark Gunmetal CRT Monitor Casing
+      ctx.fillStyle = "#080b10";
+      ctx.fillRect(128, 40, 90, 57);
+      ctx.fillStyle = "#171d28";
+      ctx.fillRect(130, 42, 86, 53);
+      ctx.fillStyle = "#293345";
+      ctx.fillRect(130, 42, 86, 1);
+      ctx.fillStyle = "#070a0f";
+      ctx.fillRect(132, 44, 82, 48);
+      ctx.fillStyle = playing ? "#2dd4bf" : "#64748b";
       ctx.fillRect(211, 93, 2, 2);
 
-      // Inner CRT Monitor Screen backdrop (overlay button sits directly over this!)
-      ctx.fillStyle = "#0a4c52";
+      // Inner CRT Monitor Screen backdrop (deep dark emerald/teal)
+      ctx.fillStyle = "#062c30";
       ctx.fillRect(SCREEN_X, SCREEN_Y, SCREEN_W, SCREEN_H);
-      ctx.fillStyle = "#0e646b";
+      ctx.fillStyle = "#093e44";
       ctx.fillRect(SCREEN_X + 2, SCREEN_Y + 2, SCREEN_W - 4, SCREEN_H - 4);
 
       // Subtle CRT scanlines
-      ctx.fillStyle = "rgba(6, 28, 32, 0.24)";
+      ctx.fillStyle = "rgba(3, 15, 18, 0.28)";
       for (let sy = SCREEN_Y; sy < SCREEN_Y + SCREEN_H; sy += 2) {
         ctx.fillRect(SCREEN_X, sy, SCREEN_W, 1);
       }
 
-      // Subtle animated audio spectrum bars at bottom of CRT canvas when playing
+      // Subtle animated audio spectrum bars along bottom of CRT when playing
       if (playing) {
         for (let bar = 0; bar < 12; bar++) {
           const h =
             2 +
-            Math.floor(
-              Math.abs(Math.sin(frame * 0.35 + bar * 0.9)) * 6
-            );
-          ctx.fillStyle = "rgba(94, 234, 212, 0.35)";
+            Math.floor(Math.abs(Math.sin(frame * 0.35 + bar * 0.9)) * 6);
+          ctx.fillStyle = "rgba(94, 234, 212, 0.38)";
           ctx.fillRect(
             SCREEN_X + 8 + bar * 5,
             SCREEN_Y + SCREEN_H - 3 - h,
@@ -535,48 +563,45 @@ export function PixelFocusScene({
         }
       }
 
-      // 10. Desk Chair & Mini 8-Bit Antigravity Logo Sitting on Chair
+      // 10. Dark Matte Desk Chair & Mini 8-Bit Antigravity Logo
       const bobY = playing
-        ? Math.round(Math.sin(frame * 0.35)) // rhythmic focus bob while listening
-        : Math.floor(frame / 18) % 2; // calm subtle idle breath
+        ? Math.round(Math.sin(frame * 0.35))
+        : Math.floor(frame / 18) % 2;
 
-      // Chair seat cushion & armrests behind/around the character
-      ctx.fillStyle = "#0b0917";
-      ctx.fillRect(150, 125, 46, 14); // chair back lower base
-      ctx.fillStyle = "#191530";
-      ctx.fillRect(152, 126, 42, 11); // cushion fill
-      ctx.fillStyle = "#2b254f";
-      ctx.fillRect(154, 126, 38, 1); // cushion highlight
+      ctx.fillStyle = "#080a0f";
+      ctx.fillRect(150, 125, 46, 14);
+      ctx.fillStyle = "#131720";
+      ctx.fillRect(152, 126, 42, 11);
+      ctx.fillStyle = "#222938";
+      ctx.fillRect(154, 126, 38, 1);
 
-      // Left & right armrests
-      ctx.fillStyle = "#110e22";
+      ctx.fillStyle = "#0c0f16";
       ctx.fillRect(146, 120, 6, 15);
       ctx.fillRect(194, 120, 6, 15);
-      ctx.fillStyle = "#2c2650";
+      ctx.fillStyle = "#222938";
       ctx.fillRect(146, 120, 6, 2);
       ctx.fillRect(194, 120, 6, 2);
 
-      // Chair post & base
-      ctx.fillStyle = "#090712";
+      ctx.fillStyle = "#06080c";
       ctx.fillRect(170, 139, 6, 11);
-      ctx.fillStyle = "#1b1733";
+      ctx.fillStyle = "#151a24";
       ctx.fillRect(171, 139, 2, 11);
 
-      // Mini 8-bit Antigravity Logo sitting on chair, focusing on monitor!
+      // Mini 8-bit Antigravity Logo sitting on chair, focusing on monitor
       drawAntigravitySprite(
         ctx,
         161,
-        108 + bobY,
+        111 + bobY,
         playing && Math.floor(frame / 8) % 2 === 0
       );
 
-      // Subtle low chair front rim lip so character sits tucked into the chair
-      ctx.fillStyle = "#141026";
-      ctx.fillRect(154, 133, 38, 4);
-      ctx.fillStyle = "#241f42";
-      ctx.fillRect(156, 133, 34, 1);
+      // Low chair front lip
+      ctx.fillStyle = "#10141c";
+      ctx.fillRect(154, 135, 38, 4);
+      ctx.fillStyle = "#1e2533";
+      ctx.fillRect(156, 135, 34, 1);
 
-      // Floating 8-bit music pixel notes rising near the monitor when playing
+      // Floating 8-bit music pixel notes when playing
       if (playing) {
         const n1Y = 36 - (frame % 20);
         const n1X = 221 + Math.round(Math.sin(frame * 0.25) * 2);
@@ -599,7 +624,6 @@ export function PixelFocusScene({
     };
 
     const tick = (now: number) => {
-      // ~12 fps retro 8-bit animation cadence for crisp feel and minimal CPU usage
       if (now - lastTick >= 80) {
         lastTick = now;
         frame++;
@@ -619,13 +643,30 @@ export function PixelFocusScene({
   const shouldScroll = trackTitle.length > 18;
 
   return (
-    <div className="relative w-full overflow-hidden rounded-2xl border border-neutral-200/90 bg-[#10081f] shadow-lg dark:border-neutral-800/90">
-      <div className="relative aspect-[16/10] w-full select-none">
+    <div
+      ref={containerRef}
+      className="fixed inset-0 z-0 overflow-hidden bg-[#080a0e] select-none"
+    >
+      <div
+        style={
+          stageBox
+            ? {
+                width: `${stageBox.width}px`,
+                height: `${stageBox.height}px`,
+                left: `${stageBox.left}px`,
+                top: `${stageBox.top}px`,
+              }
+            : {
+                inset: 0,
+              }
+        }
+        className="absolute"
+      >
         <canvas
           ref={canvasRef}
           width={LOGICAL_WIDTH}
           height={LOGICAL_HEIGHT}
-          aria-label="8-bit night study room with raining city window and mini Antigravity character focusing on a desktop monitor"
+          aria-label="8-bit dark night study room with raining city window and mini Antigravity character focusing on a desktop monitor"
           className="pixelated block h-full w-full"
         />
 
@@ -633,21 +674,24 @@ export function PixelFocusScene({
         <button
           type="button"
           onClick={onMonitorClick}
-          aria-label={`Click monitor to pick music. Currently selected: ${trackTitle}`}
-          title="Click monitor to pick music"
+          aria-label={`Click monitor to pick music and adjust audio. Currently selected: ${trackTitle}`}
+          title="Click monitor for music & audio controls"
           style={{
             left: `${(SCREEN_X / LOGICAL_WIDTH) * 100}%`,
             top: `${(SCREEN_Y / LOGICAL_HEIGHT) * 100}%`,
             width: `${(SCREEN_W / LOGICAL_WIDTH) * 100}%`,
             height: `${(SCREEN_H / LOGICAL_HEIGHT) * 100}%`,
           }}
-          className="group absolute flex flex-col justify-between overflow-hidden rounded-[2px] border border-teal-300/20 bg-teal-950/35 p-1.5 text-left transition-all duration-200 hover:border-teal-300/80 hover:bg-teal-900/35 hover:shadow-[0_0_24px_rgba(45,212,191,0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 sm:p-2.5"
+          className="group absolute flex flex-col justify-between overflow-hidden rounded-[2px] border border-teal-300/20 bg-teal-950/35 p-2 text-left transition-all duration-200 hover:border-teal-300/80 hover:bg-teal-900/30 hover:shadow-[0_0_28px_rgba(45,212,191,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 sm:p-3"
         >
           {/* Top CRT mini status row */}
-          <div className="flex items-center justify-between gap-1 font-mono text-[8px] uppercase tracking-wider text-teal-200/90 sm:text-[10px]">
-            <span className="inline-flex items-center gap-1">
+          <div className="flex items-center justify-between gap-1 font-mono text-[9px] uppercase tracking-wider text-teal-200/90 sm:text-xs">
+            <span className="inline-flex items-center gap-1.5">
               {isPlaying ? (
-                <span className="inline-flex h-2 items-end gap-[1.5px]" aria-hidden="true">
+                <span
+                  className="inline-flex h-2.5 items-end gap-[2px]"
+                  aria-hidden="true"
+                >
                   <span className="animate-eq-1 h-full w-[2px] bg-teal-300" />
                   <span className="animate-eq-2 h-full w-[2px] bg-teal-300" />
                   <span className="animate-eq-3 h-full w-[2px] bg-teal-300" />
@@ -655,7 +699,9 @@ export function PixelFocusScene({
               ) : (
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    isBuffering ? "animate-pulse bg-amber-300" : "bg-teal-300/60"
+                    isBuffering
+                      ? "animate-pulse bg-amber-300"
+                      : "bg-teal-300/60"
                   }`}
                 />
               )}
@@ -663,7 +709,7 @@ export function PixelFocusScene({
                 {isBuffering ? "LOAD" : isPlaying ? "PLAY" : "IDLE"}
               </span>
             </span>
-            <span className="text-teal-200/60 group-hover:text-teal-100">
+            <span className="text-teal-200/65 group-hover:text-teal-100">
               ♫
             </span>
           </div>
@@ -671,14 +717,14 @@ export function PixelFocusScene({
           {/* Active music title displayed directly on the monitor */}
           <div className="my-auto w-full overflow-hidden">
             {shouldScroll ? (
-              <div className="animate-monitor-marquee font-mono text-[10px] font-medium text-teal-50 drop-shadow-[0_1px_4px_rgba(45,212,191,0.45)] sm:text-xs">
-                <span className="pr-8">{trackTitle}</span>
-                <span className="pr-8" aria-hidden="true">
+              <div className="animate-monitor-marquee font-mono text-xs font-medium text-teal-50 drop-shadow-[0_1px_4px_rgba(45,212,191,0.45)] sm:text-sm">
+                <span className="pr-10">{trackTitle}</span>
+                <span className="pr-10" aria-hidden="true">
                   {trackTitle}
                 </span>
               </div>
             ) : (
-              <p className="truncate text-center font-mono text-[10px] font-medium text-teal-50 drop-shadow-[0_1px_4px_rgba(45,212,191,0.45)] sm:text-xs">
+              <p className="truncate text-center font-mono text-xs font-medium text-teal-50 drop-shadow-[0_1px_4px_rgba(45,212,191,0.45)] sm:text-sm">
                 {trackTitle}
               </p>
             )}
@@ -686,7 +732,7 @@ export function PixelFocusScene({
 
           {/* Subtle clickable monitor cue */}
           <div className="flex items-center justify-center">
-            <span className="rounded bg-teal-950/60 px-1.5 py-0.5 font-mono text-[7px] uppercase tracking-wider text-teal-200/75 transition-colors group-hover:bg-teal-300/20 group-hover:text-white sm:text-[9px]">
+            <span className="rounded bg-black/45 px-2 py-0.5 font-mono text-[8px] uppercase tracking-wider text-teal-200/80 transition-colors group-hover:bg-teal-300/20 group-hover:text-white sm:text-[10px]">
               click monitor
             </span>
           </div>
