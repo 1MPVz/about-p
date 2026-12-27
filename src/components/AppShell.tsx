@@ -8,10 +8,13 @@ import { TopNav } from "./TopNav";
 import { AboutSection } from "./AboutSection";
 import { ProjectsSection } from "./ProjectsSection";
 import { NotesSection } from "./NotesSection";
+import { FocusSection } from "./FocusSection";
+import { FocusPlayerProvider, useFocusPlayer } from "./FocusPlayerContext";
 
-export function AppShell() {
+function AppShellInner() {
   const [view, setView] = useState<"landing" | "main">("landing");
   const [activeTab, setActiveTab] = useState<TabId>(NAV_ITEMS[0].id);
+  const { isPlaying } = useFocusPlayer();
 
   const activeNavItem =
     NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
@@ -41,6 +44,7 @@ export function AppShell() {
               activeTab={activeTab}
               onSelectTab={handleSelectTab}
               onReturnHome={() => setView("landing")}
+              isFocusPlaying={isPlaying}
             />
 
             <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-12 sm:py-16">
@@ -61,6 +65,9 @@ export function AppShell() {
                   {activeTab === "notes" && (
                     <NotesSection title={activeNavItem.label} />
                   )}
+                  {activeTab === "focus" && (
+                    <FocusSection title={activeNavItem.label} />
+                  )}
                 </motion.div>
               </AnimatePresence>
             </main>
@@ -68,5 +75,13 @@ export function AppShell() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+export function AppShell() {
+  return (
+    <FocusPlayerProvider>
+      <AppShellInner />
+    </FocusPlayerProvider>
   );
 }

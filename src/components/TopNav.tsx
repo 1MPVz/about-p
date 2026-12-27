@@ -8,16 +8,18 @@ interface TopNavProps {
   activeTab: TabId;
   onSelectTab: (tab: TabId) => void;
   onReturnHome: () => void;
+  isFocusPlaying?: boolean;
 }
 
 export function TopNav({
   activeTab,
   onSelectTab,
   onReturnHome,
+  isFocusPlaying = false,
 }: TopNavProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-neutral-200/80 bg-[#fafafa]/80 backdrop-blur-md transition-colors dark:border-neutral-800/80 dark:bg-[#0b0b0c]/80">
-      <div className="mx-auto grid h-16 max-w-4xl grid-cols-[1fr_auto_1fr] items-center px-6">
+      <div className="mx-auto grid h-16 max-w-4xl grid-cols-[1fr_auto_1fr] items-center px-4 sm:px-6">
         <div className="flex justify-start">
           <button
             type="button"
@@ -29,22 +31,31 @@ export function TopNav({
           </button>
         </div>
 
-        <nav aria-label="Primary" className="flex items-center gap-6 sm:gap-8">
+        <nav aria-label="Primary" className="flex items-center gap-4 sm:gap-7">
           {NAV_ITEMS.map((item) => {
             const isActive = item.id === activeTab;
+            const showPlayingDot =
+              item.id === "focus" && isFocusPlaying && !isActive;
+
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onSelectTab(item.id)}
                 aria-current={isActive ? "page" : undefined}
-                className={`relative py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:rounded ${
+                className={`relative inline-flex items-center gap-1.5 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:rounded ${
                   isActive
                     ? "font-medium text-neutral-900 dark:text-neutral-100"
                     : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
                 }`}
               >
-                {item.label}
+                <span>{item.label}</span>
+                {showPlayingDot && (
+                  <span
+                    aria-label="Music playing"
+                    className="h-1.5 w-1.5 animate-pulse rounded-full bg-teal-500 dark:bg-teal-400"
+                  />
+                )}
                 {isActive && (
                   <motion.span
                     layoutId="active-nav-underline"

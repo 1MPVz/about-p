@@ -1,4 +1,4 @@
-export type TabId = "about" | "projects" | "notes";
+export type TabId = "about" | "projects" | "notes" | "focus";
 
 export interface NavItem {
   id: TabId;
@@ -36,6 +36,14 @@ export interface NoteItem {
   body: string[];
 }
 
+export interface FocusTrack {
+  id: string;
+  videoId: string;
+  title: string;
+  channel: string;
+  tag?: string;
+}
+
 /**
  * Single source of truth for all labels and placeholder content.
  * Edit the values below to personalize "About P".
@@ -52,12 +60,13 @@ export const SITE_CONFIG = {
 } as const;
 
 /**
- * Rename any of the 3 navigation words here without touching component code.
+ * Rename any of the navigation words here without touching component code.
  */
 export const NAV_ITEMS: NavItem[] = [
   { id: "about", label: "About" },
   { id: "projects", label: "Projects" },
   { id: "notes", label: "Notes" },
+  { id: "focus", label: "Focus" },
 ];
 
 export const ABOUT_CONTENT = {
@@ -171,4 +180,40 @@ export const NOTES_CONTENT = {
       ],
     },
   ] satisfies NoteItem[],
+};
+
+export const FOCUS_CONTENT = {
+  heading: "Focus",
+  subtitle: "Click the monitor to pick a study stream or paste any YouTube link.",
+  defaultTrackId: "claude-fm",
+  presets: [
+    {
+      id: "claude-fm",
+      videoId: "tRsQsTMvPNg",
+      title: "Claude FM 🎵 music for thinking and building",
+      channel: "Claude",
+      tag: "live",
+    },
+    {
+      id: "synthwave-radio",
+      videoId: "4xDzrJKXOOY",
+      title: "synthwave radio 🌌 beats to chill/game to",
+      channel: "Lofi Girl",
+      tag: "live",
+    },
+    {
+      id: "chillhop-radio",
+      videoId: "5yx6BWlEVcY",
+      title: "Chillhop Radio - jazzy & lofi hip hop beats 🐾",
+      channel: "Chillhop Music",
+      tag: "live",
+    },
+    {
+      id: "1am-study",
+      videoId: "lTRiuFIWV54",
+      title: "1 A.M Study Session 📚 [lofi hip hop]",
+      channel: "Lofi Girl",
+      tag: "mix",
+    },
+  ] satisfies FocusTrack[],
 };
